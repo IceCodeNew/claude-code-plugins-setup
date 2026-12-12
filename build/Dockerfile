@@ -303,7 +303,7 @@ done
 bash "${HOME}/.local/share/mise/installs/github-redhat-et-ripwire/latest/skills/install.sh"
 
 for s in \
-    IceCodeNew/code-review-page-kit \
+    IceCodeNew/skills/code-review-page \
     lichuang/how-to-read-code \
     tw93/Waza \
     mattpocock/skills/skills/engineering/tdd \
@@ -332,6 +332,10 @@ mkdir -p "${HOME}/.agents/skills"
 for s in "${HOME}"/.claude/skills/*; do
     ln -sfn "$s" "${HOME}/.agents/skills/${s##*/}"
 done
+# Codex needs the plugin's skill directory to render pages from code-review-page.
+walkthrough=$(claude plugin list --json | jq -er '
+    .[] | select(.id == "review-walkthrough@trailofbits" and .scope == "user") | .installPath')
+ln -s "$walkthrough/skills/review-walkthrough" "${HOME}/.agents/skills/review-walkthrough"
 EOF
 
 
@@ -569,6 +573,12 @@ jq -e '.enabledPlugins["rust-review@trailofbits"] == true' "${HOME}/.local/state
 jq -e '.enabledPlugins["rust-review@trailofbits"] == false' "${HOME}/.local/state/cc-router/profiles/rust/settings.json"
 test -r "${HOME}/.claude/agents/ccr-router.md"
 test -r "${HOME}/.claude/skills/code-review-page/SKILL.md"
+jq -e '.repoUrl == "https://github.com/IceCodeNew/skills" and .subpath == "code-review-page"' "${HOME}/.claude/skills/code-review-page/.openskills.json"
+test "${HOME}/.agents/skills/code-review-page" -ef "${HOME}/.claude/skills/code-review-page"
+jq -e '.skillOverrides["code-review-page"] == "on" and .enabledPlugins["review-walkthrough@trailofbits"] == true' "${HOME}/.local/state/cc-router/profiles/review/settings.json"
+for file in SKILL.md scripts/render_walkthrough.py template.html; do
+    test -r "${HOME}/.agents/skills/review-walkthrough/$file"
+done
 test -r "${HOME}/.claude/skills/how-to-read-code/SKILL.md"
 test -r "${HOME}/.claude/skills/how-to-read-code/templates/report-template.md"
 test "$(readlink "${HOME}/.agents/skills/how-to-read-code")" = "${HOME}/.claude/skills/how-to-read-code"

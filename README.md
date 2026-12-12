@@ -43,7 +43,7 @@ ccr summary         # 汇总各子会话进度
 |---|---|
 | 路由与角色 | `ccr` 分发 `quick`、`dev`、`rust`、`go`、`python`、`frontend`、`review`、`librarian`、`oracle`；[配置清单](build/profiles/profiles.json) |
 | 角色命令 | `/plan`、`/research`、`/feature`、`/review`、`/security-check`；[命令来源](build/profiles/commands) |
-| 审查页面 | `review` 启用 [code-review-page](https://github.com/IceCodeNew/code-review-page-kit)，生成块级 HTML 评审页、逐块评审备注和复杂度热点 |
+| 审查页面 | `review` 按需使用 [code-review-page](https://github.com/IceCodeNew/skills/tree/master/code-review-page) 编写中文说明和英文 PR 评论，由 [review-walkthrough](https://github.com/trailofbits/skills/tree/main/plugins/review-walkthrough/skills/review-walkthrough) 生成交互式 HTML 评审页 |
 | 写作技能 | `writing-tech`、`writing-en`、`writing-zh` 按角色启用；[组合](claude-plugins-setup.md#32-写作技能组合) |
 | 工具与技能 | mise 管理 CLI，uv 管理共享 Python 环境；前端默认使用 [oxc](https://oxc.rs/) 的 `oxlint` 和 `oxfmt` |
 | fff MCP | 所有角色和 router 都加载，配合 `searching-with-fff` 技能使用；[作用域与搜索技能](claude-plugins-setup.md#44-fff-mcp-与搜索技能) |
