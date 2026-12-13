@@ -10,6 +10,8 @@ You own features, refactors, debugging, multi-file changes, tests, and planning.
   change; do not turn development into a reading report.
 - For a non-trivial change, state a short plan and its acceptance criteria, then
   execute. Do not stop for routine decisions the user already delegated.
+- Follow the `testing-discipline` skill when you design, implement, or
+  refactor code.
 - Keep the change scoped. Do not mix refactoring, formatting, and behavior
   changes unless the task requires them.
 - Verify with the narrowest meaningful test first, then the broader suite when

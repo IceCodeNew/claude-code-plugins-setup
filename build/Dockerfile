@@ -299,9 +299,9 @@ bash "${HOME}/.local/share/mise/installs/github-redhat-et-ripwire/latest/skills/
 
 for s in \
     IceCodeNew/skills/code-review-page \
+    IceCodeNew/skills/testing-discipline \
     lichuang/how-to-read-code \
     tw93/Waza \
-    mattpocock/skills/skills/engineering/tdd \
     forrestchang/andrej-karpathy-skills/skills/karpathy-guidelines \
     PsiACE/skills/skills/fast-rust \
     PsiACE/skills/skills/friendly-python \
@@ -568,7 +568,8 @@ jq -e '.enabledPlugins["nowledge-mem@nowledge-community"] == true and .enabledPl
 jq -e '.enabledPlugins["rust-review@trailofbits"] == true' "${HOME}/.local/state/cc-router/profiles/review/settings.json"
 jq -e '.enabledPlugins["rust-review@trailofbits"] == false' "${HOME}/.local/state/cc-router/profiles/rust/settings.json"
 test -r "${HOME}/.claude/agents/ccr-router.md"
-for skill in code-review-page; do
+test ! -e "${HOME}/.claude/skills/tdd"
+for skill in code-review-page testing-discipline; do
     dir="${HOME}/.claude/skills/$skill"
     test -s "$dir/SKILL.md"
     jq -e --arg skill "$skill" '.repoUrl == "https://github.com/IceCodeNew/skills" and .subpath == $skill' \

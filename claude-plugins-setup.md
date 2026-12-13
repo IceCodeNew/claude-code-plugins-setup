@@ -327,7 +327,7 @@ Cloudflare CLI 与技能分开安装。Cloudflare 在 [cloudflare/skills](https:
 | 保留技能 | 上游 | 位置 |
 |---|---|---|
 | `check`、`health`、`hunt`、`learn`、`read`、`think`、`ui`、`write` | tw93/Waza | 完整安装；`ui` 在 frontend，`check` 在 review，`health` 在 dev，其余在 dev/librarian/oracle |
-| `tdd` | mattpocock/skills | dev |
+| `testing-discipline` | IceCodeNew/skills/testing-discipline | dev / rust / go / python / frontend |
 | `karpathy-guidelines` | forrestchang/andrej-karpathy-skills | dev / oracle |
 | `fast-rust`、`piglet`、`modular-go`、`friendly-python` | PsiACE/skills | 开发角色：rust / python / go / python；review 不重复 |
 | `how-to-read-code` | lichuang/how-to-read-code | dev / rust / go / python；review 配置中用于整仓库阅读 |
@@ -335,7 +335,7 @@ Cloudflare CLI 与技能分开安装。Cloudflare 在 [cloudflare/skills](https:
 
 `ux-writing` 和 `better-readme` 保留安装，但不分配给任何配置，默认不加载。
 
-`tw93/Waza` 以仓库为单位安装，包含该仓库全部 8 个技能；tdd、karpathy-guidelines 从各自上游安装。更新使用 `openskills update`。
+`testing-discipline` 取代 `tdd`。如果主目录保留了旧技能，先按第 4.3 节安装 `testing-discipline`，再运行 `openskills remove tdd`。若 `~/.agents/skills/tdd` 仍指向旧目录，移除该链接。运行 `ccr refresh --strict`，确认没有未分类的技能。
 
 ### 4.2 ripwire 技能（官方 skills/install.sh）
 
@@ -359,9 +359,9 @@ ripwire 升级后技能列表可能变化，重新执行同一条命令即可：
 cd ~
 for s in \
   IceCodeNew/skills/code-review-page \
+  IceCodeNew/skills/testing-discipline \
   lichuang/how-to-read-code \
   tw93/Waza \
-  mattpocock/skills/skills/engineering/tdd \
   forrestchang/andrej-karpathy-skills/skills/karpathy-guidelines \
   PsiACE/skills/skills/fast-rust \
   PsiACE/skills/skills/friendly-python \
@@ -402,7 +402,7 @@ fi
   walkthrough=$(claude plugin list --json | jq -er '
     .[] | select(.id == "review-walkthrough@trailofbits" and .scope == "user") | .installPath')
   mkdir -p "$HOME/.agents/skills"
-  for skill in code-review-page; do
+  for skill in code-review-page testing-discipline; do
     ln -sfnT "$HOME/.claude/skills/$skill" "$HOME/.agents/skills/$skill"
   done
   ln -sfnT "$walkthrough/skills/review-walkthrough" "$HOME/.agents/skills/review-walkthrough"

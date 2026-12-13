@@ -798,10 +798,22 @@ class Profiles(unittest.TestCase):
         self.assertTrue(self.settings("go")["enabledPlugins"].get("modern-go-guidelines@goland-claude-marketplace"))
         self.assertTrue(self.settings("python")["enabledPlugins"].get("modern-python@trailofbits"))
 
-    def test_review_enables_the_page_skill_and_its_renderer(self):
-        review = self.settings("review")
-        self.assertEqual(review["skillOverrides"]["code-review-page"], "on")
-        self.assertTrue(review["enabledPlugins"]["review-walkthrough@trailofbits"])
+    def test_skills_are_enabled_only_for_their_intended_roles(self):
+        expected = {
+            "code-review-page": {"review"},
+            "testing-discipline": {"dev", "rust", "go", "python", "frontend"},
+        }
+        for skill, roles in expected.items():
+            with self.subTest(skill=skill):
+                enabled = {
+                    name for name in self.manifest["profiles"]
+                    if self.settings(name)["skillOverrides"].get(skill) == "on"
+                }
+                self.assertEqual(enabled, roles)
+
+    def test_review_enables_the_page_renderer(self):
+        plugins = self.settings("review")["enabledPlugins"]
+        self.assertTrue(plugins["review-walkthrough@trailofbits"])
 
     def test_rust_security_review_belongs_to_review_profile(self):
         review = self.settings("review")["enabledPlugins"]
