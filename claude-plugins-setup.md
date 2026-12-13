@@ -432,6 +432,31 @@ openskills update
 gh extension install github/gh-stack
 ```
 
+#### 全局指令
+
+镜像把 [system-prompt.md](https://github.com/IceCodeNew/skills/blob/master/system-prompt.md) 安装为 `~/.claude/CLAUDE.md`。`ccr refresh` 将它链接到共享配置目录。Codex 从 `~/.codex/AGENTS.md` 读取全局指令，`~/.agents/AGENTS.md` 也指向同一文件。
+
+手动安装时，如果已有自定义指令，先备份并合并内容。以下命令用于首次安装，已有文件和链接会保留。
+
+```bash
+(
+  set -euo pipefail
+  mkdir -p ~/.claude ~/.agents ~/.codex
+  if [[ ! -e ~/.claude/CLAUDE.md && ! -L ~/.claude/CLAUDE.md ]]; then
+    curl -fsSL --remove-on-error https://raw.githubusercontent.com/IceCodeNew/skills/master/system-prompt.md \
+      -o ~/.claude/CLAUDE.md
+  fi
+  test -s ~/.claude/CLAUDE.md
+  for file in ~/.codex/AGENTS.md ~/.agents/AGENTS.md; do
+    if [[ ! -e "$file" && ! -L "$file" ]]; then
+      ln -s ~/.claude/CLAUDE.md "$file"
+    fi
+  done
+)
+```
+
+`openskills update` 只更新技能。更新全局指令时，另行下载 `system-prompt.md`，核对差异后合并到 `~/.claude/CLAUDE.md`。若 `ccr` 已安装，运行 `ccr refresh --strict`。
+
 ### 4.4 fff MCP 与搜索技能
 
 [fff](https://github.com/dmtrKovalenko/fff) 提供本地文件查找和内容搜索。这里采用 fff 官方 MCP；社区技能和 `routing.md` 在 [IceCodeNew/searching-with-fff](https://github.com/IceCodeNew/searching-with-fff) 维护，本仓库只负责安装。通用技能目录不含 Amp 专属说明或配置；Amp 的 adapter 在独立仓库的 `amp/`，其他 harness 不安装。Claude Code 的操作保留在本手册。
@@ -765,6 +790,10 @@ ccr doctor --strict
 test -r ~/.claude/skills/searching-with-fff/SKILL.md
 test -r ~/.agents/skills/searching-with-fff/SKILL.md
 test -r ~/.claude/skills/how-to-read-code/SKILL.md
+test -s ~/.claude/CLAUDE.md
+test ~/.local/state/cc-router/claude/CLAUDE.md -ef ~/.claude/CLAUDE.md
+test ~/.codex/AGENTS.md -ef ~/.claude/CLAUDE.md
+test ~/.agents/AGENTS.md -ef ~/.claude/CLAUDE.md
 jq -e '.skillOverrides["code-review-page"] == "on" and .enabledPlugins["review-walkthrough@trailofbits"]' \
   ~/.local/state/cc-router/profiles/review/settings.json
 gh stack --help | head -1
