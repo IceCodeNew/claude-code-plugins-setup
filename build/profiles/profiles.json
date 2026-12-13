@@ -129,7 +129,8 @@
         "reclaim-code-entropy",
         "searching-with-fff",
         "how-to-read-code",
-        "health"
+        "health",
+        "axiomatic-design-audit"
       ],
       "mcp": [
         "fff"
@@ -158,7 +159,9 @@
         "多文件",
         "迁移",
         "规划",
-        "设计"
+        "设计",
+        "coupling",
+        "耦合"
       ]
     },
     "rust": {
@@ -241,7 +244,8 @@
         "how-to-read-code",
         "ripwire*",
         "code-review-page",
-        "check"
+        "check",
+        "axiomatic-design-audit"
       ],
       "mcp": [
         "fff"
@@ -428,7 +432,8 @@
       "skills": [
         "think",
         "karpathy-guidelines",
-        "searching-with-fff"
+        "searching-with-fff",
+        "axiomatic-design-audit"
       ],
       "mcp": [
         "fff"

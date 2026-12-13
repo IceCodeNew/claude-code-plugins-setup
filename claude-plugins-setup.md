@@ -331,6 +331,7 @@ Cloudflare CLI 与技能分开安装。Cloudflare 在 [cloudflare/skills](https:
 | `karpathy-guidelines` | forrestchang/andrej-karpathy-skills | dev / oracle |
 | `fast-rust`、`piglet`、`modular-go`、`friendly-python` | PsiACE/skills | 开发角色：rust / python / go / python；review 不重复 |
 | `how-to-read-code` | lichuang/how-to-read-code | dev / rust / go / python；review 配置中用于整仓库阅读 |
+| `axiomatic-design-audit` | IceCodeNew/skills/axiomatic-design-audit | dev / review / oracle |
 | `code-review-page` | IceCodeNew/skills/code-review-page | review |
 
 `ux-writing` 和 `better-readme` 保留安装，但不分配给任何配置，默认不加载。
@@ -358,6 +359,7 @@ ripwire 升级后技能列表可能变化，重新执行同一条命令即可：
 ```bash
 cd ~
 for s in \
+  IceCodeNew/skills/axiomatic-design-audit \
   IceCodeNew/skills/code-review-page \
   IceCodeNew/skills/testing-discipline \
   lichuang/how-to-read-code \
@@ -402,7 +404,7 @@ fi
   walkthrough=$(claude plugin list --json | jq -er '
     .[] | select(.id == "review-walkthrough@trailofbits" and .scope == "user") | .installPath')
   mkdir -p "$HOME/.agents/skills"
-  for skill in code-review-page testing-discipline; do
+  for skill in axiomatic-design-audit code-review-page testing-discipline; do
     ln -sfnT "$HOME/.claude/skills/$skill" "$HOME/.agents/skills/$skill"
   done
   ln -sfnT "$walkthrough/skills/review-walkthrough" "$HOME/.agents/skills/review-walkthrough"

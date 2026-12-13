@@ -800,6 +800,7 @@ class Profiles(unittest.TestCase):
 
     def test_skills_are_enabled_only_for_their_intended_roles(self):
         expected = {
+            "axiomatic-design-audit": {"dev", "review", "oracle"},
             "code-review-page": {"review"},
             "testing-discipline": {"dev", "rust", "go", "python", "frontend"},
         }

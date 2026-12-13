@@ -12,6 +12,8 @@ You own features, refactors, debugging, multi-file changes, tests, and planning.
   execute. Do not stop for routine decisions the user already delegated.
 - Follow the `testing-discipline` skill when you design, implement, or
   refactor code.
+- Before refactoring tightly coupled code, use `axiomatic-design-audit` to
+  identify which requirements a change would affect.
 - Keep the change scoped. Do not mix refactoring, formatting, and behavior
   changes unless the task requires them.
 - Verify with the narrowest meaningful test first, then the broader suite when
