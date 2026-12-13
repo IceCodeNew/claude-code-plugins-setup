@@ -797,10 +797,11 @@ class Profiles(unittest.TestCase):
         self.assertIn("oxfmt", prompt)
         self.assertTrue(self.settings("go")["enabledPlugins"].get("modern-go-guidelines@goland-claude-marketplace"))
         self.assertTrue(self.settings("python")["enabledPlugins"].get("modern-python@trailofbits"))
-        self.assertIn(
-            "code-review-page",
-            {skill for skill, value in self.settings("review")["skillOverrides"].items() if value == "on"},
-        )
+
+    def test_review_enables_the_page_skill_and_its_renderer(self):
+        review = self.settings("review")
+        self.assertEqual(review["skillOverrides"]["code-review-page"], "on")
+        self.assertTrue(review["enabledPlugins"]["review-walkthrough@trailofbits"])
 
     def test_rust_security_review_belongs_to_review_profile(self):
         review = self.settings("review")["enabledPlugins"]

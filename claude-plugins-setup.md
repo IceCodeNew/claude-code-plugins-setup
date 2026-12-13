@@ -331,7 +331,7 @@ Cloudflare CLI 与技能分开安装。Cloudflare 在 [cloudflare/skills](https:
 | `karpathy-guidelines` | forrestchang/andrej-karpathy-skills | dev / oracle |
 | `fast-rust`、`piglet`、`modular-go`、`friendly-python` | PsiACE/skills | 开发角色：rust / python / go / python；review 不重复 |
 | `how-to-read-code` | lichuang/how-to-read-code | dev / rust / go / python；review 配置中用于整仓库阅读 |
-| `code-review-page` | IceCodeNew/code-review-page-kit | review |
+| `code-review-page` | IceCodeNew/skills/code-review-page | review |
 
 `ux-writing` 和 `better-readme` 保留安装，但不分配给任何配置，默认不加载。
 
@@ -349,12 +349,16 @@ ripwire 升级后技能列表可能变化，重新执行同一条命令即可：
 
 ### 4.3 其余技能（openskills）
 
-`code-review-page` 的仓库根目录直接有 `SKILL.md`，openskills 按其中的 `name` 安装为 `code-review-page`；它只应在 review 角色启用。`how-to-read-code` 同样在仓库根目录提供 `SKILL.md`，安装后按名称分派到实现角色；review 配置也启用，但只用于整仓库阅读。
+按子目录安装 [IceCodeNew/skills](https://github.com/IceCodeNew/skills) 中的技能，openskills 会在每个技能的 `.openskills.json` 中分别记录仓库和子路径。`openskills update` 沿用已记录的来源。如果持久化的主目录中已有其他来源的同名技能，先将对应的 `~/.claude/skills/<技能名>` 移到技能目录外备份，再执行安装命令。
+
+`code-review-page` 提供评审说明。`review` 角色使用第 3 节安装的 `review-walkthrough@trailofbits` 插件中的渲染器和模板。
+
+`how-to-read-code` 在仓库根目录提供 `SKILL.md`，安装后按名称分派到实现角色。`review` 角色只在阅读整个仓库时使用它。
 
 ```bash
 cd ~
 for s in \
-  IceCodeNew/code-review-page-kit \
+  IceCodeNew/skills/code-review-page \
   lichuang/how-to-read-code \
   tw93/Waza \
   mattpocock/skills/skills/engineering/tdd \
@@ -388,6 +392,21 @@ if [ "$missing" = 0 ]; then
 else
   echo "install the missing Waza skills, then rerun this check" >&2
 fi
+```
+
+镜像通过符号链接让 Codex 复用已安装的技能。手动安装时，执行以下命令创建链接。插件升级后若安装路径改变，重新执行命令更新链接。已有同名目录或文件时，先将其移到技能目录外备份。
+
+```bash
+(
+  set -euo pipefail
+  walkthrough=$(claude plugin list --json | jq -er '
+    .[] | select(.id == "review-walkthrough@trailofbits" and .scope == "user") | .installPath')
+  mkdir -p "$HOME/.agents/skills"
+  for skill in code-review-page; do
+    ln -sfnT "$HOME/.claude/skills/$skill" "$HOME/.agents/skills/$skill"
+  done
+  ln -sfnT "$walkthrough/skills/review-walkthrough" "$HOME/.agents/skills/review-walkthrough"
+)
 ```
 
 `ux-writing` 和 `better-readme` 仍安装到 `~/.claude/skills`，但不属于任何配置的默认技能。`tech-doc-style-chinese` 和 `japanese-tech-writing` 由第 3 节的写作插件取代，新镜像不再安装。已有持久化 home 中的旧副本用 `openskills remove tech-doc-style-chinese` 和 `openskills remove japanese-tech-writing` 清理，再运行 `ccr refresh --strict`，避免它们以未分类技能出现在 `ccr doctor` 中。
@@ -742,6 +761,8 @@ ccr doctor --strict
 test -r ~/.claude/skills/searching-with-fff/SKILL.md
 test -r ~/.agents/skills/searching-with-fff/SKILL.md
 test -r ~/.claude/skills/how-to-read-code/SKILL.md
+jq -e '.skillOverrides["code-review-page"] == "on" and .enabledPlugins["review-walkthrough@trailofbits"]' \
+  ~/.local/state/cc-router/profiles/review/settings.json
 gh stack --help | head -1
 ```
 
