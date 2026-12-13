@@ -77,6 +77,16 @@ class UserDocumentation(unittest.TestCase):
         for skill in ("check", "health", "ui"):
             self.assertIn(f"`{skill}`", setup)
 
+    def test_manual_installs_the_same_openskills_sources_as_the_image(self):
+        def sources(path):
+            block, install, _ = path.read_text().partition('openskills install "$s"')
+            self.assertTrue(install, path)
+            items = block.rsplit("for s in ", 1)[1].split("\ndo", 1)[0]
+            return items.replace("\\\n", " ").split()
+
+        manual = sources(ROOT / "claude-plugins-setup.md")
+        self.assertEqual(manual, sources(ROOT / "build/Dockerfile"))
+
     def test_deleted_plugins_are_not_installed(self):
         """Given the image inventory / When a plugin is deleted / Then neither image nor docs re-add it."""
         dockerfile = (ROOT / "build/Dockerfile").read_text()

@@ -327,15 +327,17 @@ Cloudflare CLI 与技能分开安装。Cloudflare 在 [cloudflare/skills](https:
 | 保留技能 | 上游 | 位置 |
 |---|---|---|
 | `check`、`health`、`hunt`、`learn`、`read`、`think`、`ui`、`write` | tw93/Waza | 完整安装；`ui` 在 frontend，`check` 在 review，`health` 在 dev，其余在 dev/librarian/oracle |
-| `tdd` | mattpocock/skills | dev |
+| `testing-discipline` | IceCodeNew/skills/testing-discipline | dev / rust / go / python / frontend |
 | `karpathy-guidelines` | forrestchang/andrej-karpathy-skills | dev / oracle |
 | `fast-rust`、`piglet`、`modular-go`、`friendly-python` | PsiACE/skills | 开发角色：rust / python / go / python；review 不重复 |
 | `how-to-read-code` | lichuang/how-to-read-code | dev / rust / go / python；review 配置中用于整仓库阅读 |
-| `code-review-page` | IceCodeNew/code-review-page-kit | review |
+| `axiomatic-design-audit` | IceCodeNew/skills/axiomatic-design-audit | dev / review / oracle |
+| `code-review-page` | IceCodeNew/skills/code-review-page | review |
+| `devflow` | IceCodeNew/skills/devflow | dev |
 
 `ux-writing` 和 `better-readme` 保留安装，但不分配给任何配置，默认不加载。
 
-`tw93/Waza` 以仓库为单位安装，包含该仓库全部 8 个技能；tdd、karpathy-guidelines 从各自上游安装。更新使用 `openskills update`。
+`testing-discipline` 取代 `tdd`。如果主目录保留了旧技能，先按第 4.3 节安装 `testing-discipline`，再运行 `openskills remove tdd`。若 `~/.agents/skills/tdd` 仍指向旧目录，移除该链接。运行 `ccr refresh --strict`，确认没有未分类的技能。
 
 ### 4.2 ripwire 技能（官方 skills/install.sh）
 
@@ -349,15 +351,21 @@ ripwire 升级后技能列表可能变化，重新执行同一条命令即可：
 
 ### 4.3 其余技能（openskills）
 
-`code-review-page` 的仓库根目录直接有 `SKILL.md`，openskills 按其中的 `name` 安装为 `code-review-page`；它只应在 review 角色启用。`how-to-read-code` 同样在仓库根目录提供 `SKILL.md`，安装后按名称分派到实现角色；review 配置也启用，但只用于整仓库阅读。
+按子目录安装 [IceCodeNew/skills](https://github.com/IceCodeNew/skills) 中的技能，openskills 会在每个技能的 `.openskills.json` 中分别记录仓库和子路径。`openskills update` 沿用已记录的来源。如果持久化的主目录中已有其他来源的同名技能，先将对应的 `~/.claude/skills/<技能名>` 移到技能目录外备份，再执行安装命令。
+
+`code-review-page` 提供评审说明。`review` 角色使用第 3 节安装的 `review-walkthrough@trailofbits` 插件中的渲染器和模板。
+
+`how-to-read-code` 在仓库根目录提供 `SKILL.md`，安装后按名称分派到实现角色。`review` 角色只在阅读整个仓库时使用它。
 
 ```bash
 cd ~
 for s in \
-  IceCodeNew/code-review-page-kit \
+  IceCodeNew/skills/axiomatic-design-audit \
+  IceCodeNew/skills/code-review-page \
+  IceCodeNew/skills/devflow \
+  IceCodeNew/skills/testing-discipline \
   lichuang/how-to-read-code \
   tw93/Waza \
-  mattpocock/skills/skills/engineering/tdd \
   forrestchang/andrej-karpathy-skills/skills/karpathy-guidelines \
   PsiACE/skills/skills/fast-rust \
   PsiACE/skills/skills/friendly-python \
@@ -390,6 +398,21 @@ else
 fi
 ```
 
+镜像通过符号链接让 Codex 复用已安装的技能。手动安装时，执行以下命令创建链接。插件升级后若安装路径改变，重新执行命令更新链接。已有同名目录或文件时，先将其移到技能目录外备份。
+
+```bash
+(
+  set -euo pipefail
+  walkthrough=$(claude plugin list --json | jq -er '
+    .[] | select(.id == "review-walkthrough@trailofbits" and .scope == "user") | .installPath')
+  mkdir -p "$HOME/.agents/skills"
+  for skill in axiomatic-design-audit code-review-page devflow testing-discipline; do
+    ln -sfnT "$HOME/.claude/skills/$skill" "$HOME/.agents/skills/$skill"
+  done
+  ln -sfnT "$walkthrough/skills/review-walkthrough" "$HOME/.agents/skills/review-walkthrough"
+)
+```
+
 `ux-writing` 和 `better-readme` 仍安装到 `~/.claude/skills`，但不属于任何配置的默认技能。`tech-doc-style-chinese` 和 `japanese-tech-writing` 由第 3 节的写作插件取代，新镜像不再安装。已有持久化 home 中的旧副本用 `openskills remove tech-doc-style-chinese` 和 `openskills remove japanese-tech-writing` 清理，再运行 `ccr refresh --strict`，避免它们以未分类技能出现在 `ccr doctor` 中。
 
 更新全部 openskills 技能：
@@ -408,6 +431,31 @@ openskills update
 ```bash
 gh extension install github/gh-stack
 ```
+
+#### 全局指令
+
+镜像把 [system-prompt.md](https://github.com/IceCodeNew/skills/blob/master/system-prompt.md) 安装为 `~/.claude/CLAUDE.md`。`ccr refresh` 将它链接到共享配置目录。Codex 从 `~/.codex/AGENTS.md` 读取全局指令，`~/.agents/AGENTS.md` 也指向同一文件。
+
+手动安装时，如果已有自定义指令，先备份并合并内容。以下命令用于首次安装，已有文件和链接会保留。
+
+```bash
+(
+  set -euo pipefail
+  mkdir -p ~/.claude ~/.agents ~/.codex
+  if [[ ! -e ~/.claude/CLAUDE.md && ! -L ~/.claude/CLAUDE.md ]]; then
+    curl -fsSL --remove-on-error https://raw.githubusercontent.com/IceCodeNew/skills/master/system-prompt.md \
+      -o ~/.claude/CLAUDE.md
+  fi
+  test -s ~/.claude/CLAUDE.md
+  for file in ~/.codex/AGENTS.md ~/.agents/AGENTS.md; do
+    if [[ ! -e "$file" && ! -L "$file" ]]; then
+      ln -s ~/.claude/CLAUDE.md "$file"
+    fi
+  done
+)
+```
+
+`openskills update` 只更新技能。更新全局指令时，另行下载 `system-prompt.md`，核对差异后合并到 `~/.claude/CLAUDE.md`。若 `ccr` 已安装，运行 `ccr refresh --strict`。
 
 ### 4.4 fff MCP 与搜索技能
 
@@ -742,6 +790,12 @@ ccr doctor --strict
 test -r ~/.claude/skills/searching-with-fff/SKILL.md
 test -r ~/.agents/skills/searching-with-fff/SKILL.md
 test -r ~/.claude/skills/how-to-read-code/SKILL.md
+test -s ~/.claude/CLAUDE.md
+test ~/.local/state/cc-router/claude/CLAUDE.md -ef ~/.claude/CLAUDE.md
+test ~/.codex/AGENTS.md -ef ~/.claude/CLAUDE.md
+test ~/.agents/AGENTS.md -ef ~/.claude/CLAUDE.md
+jq -e '.skillOverrides["code-review-page"] == "on" and .enabledPlugins["review-walkthrough@trailofbits"]' \
+  ~/.local/state/cc-router/profiles/review/settings.json
 gh stack --help | head -1
 ```
 

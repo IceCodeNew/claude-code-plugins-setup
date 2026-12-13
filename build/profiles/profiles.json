@@ -119,7 +119,7 @@
         "writing-zh@elements-of-style"
       ],
       "skills": [
-        "tdd",
+        "testing-discipline",
         "think",
         "hunt",
         "karpathy-guidelines",
@@ -129,7 +129,9 @@
         "reclaim-code-entropy",
         "searching-with-fff",
         "how-to-read-code",
-        "health"
+        "health",
+        "axiomatic-design-audit",
+        "devflow"
       ],
       "mcp": [
         "fff"
@@ -158,7 +160,11 @@
         "多文件",
         "迁移",
         "规划",
-        "设计"
+        "设计",
+        "devflow",
+        "开发流程",
+        "coupling",
+        "耦合"
       ]
     },
     "rust": {
@@ -178,7 +184,8 @@
       "skills": [
         "searching-with-fff",
         "how-to-read-code",
-        "fast-rust"
+        "fast-rust",
+        "testing-discipline"
       ],
       "mcp": [
         "fff"
@@ -240,7 +247,8 @@
         "how-to-read-code",
         "ripwire*",
         "code-review-page",
-        "check"
+        "check",
+        "axiomatic-design-audit"
       ],
       "mcp": [
         "fff"
@@ -350,7 +358,8 @@
       "skills": [
         "searching-with-fff",
         "how-to-read-code",
-        "modular-go"
+        "modular-go",
+        "testing-discipline"
       ],
       "mcp": [
         "fff"
@@ -390,7 +399,8 @@
         "friendly-python",
         "searching-with-fff",
         "how-to-read-code",
-        "piglet"
+        "piglet",
+        "testing-discipline"
       ],
       "mcp": [
         "fff"
@@ -425,7 +435,8 @@
       "skills": [
         "think",
         "karpathy-guidelines",
-        "searching-with-fff"
+        "searching-with-fff",
+        "axiomatic-design-audit"
       ],
       "mcp": [
         "fff"
@@ -483,7 +494,8 @@
       ],
       "skills": [
         "searching-with-fff",
-        "ui"
+        "ui",
+        "testing-discipline"
       ],
       "mcp": [
         "fff"

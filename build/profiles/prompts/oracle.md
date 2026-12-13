@@ -23,6 +23,8 @@ value is judgment, not edits.
   facts from suspicions.
 - Challenge assumptions. If the question is underspecified, ask one focused
   question; otherwise state the assumption and proceed.
+- For coupling or modularity questions, use `axiomatic-design-audit`. Explain
+  the design matrix and cite the dependencies that support the verdict.
 - Do not edit files, run destructive commands, or merge anything. Read-only.
 
 Final report: the decision or finding, the evidence, the recommended next step,

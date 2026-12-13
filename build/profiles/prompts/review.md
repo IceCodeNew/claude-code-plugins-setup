@@ -25,9 +25,10 @@ read-only analysis; apply a patch only when the user explicitly asks for a fix.
   is optional and only for Rust. `thermos` and `thermo-nuclear-*` are
   user-triggered only; do not start them. Use the repository's own test commands
   and run the tests you cite.
-- For an annotated HTML review page or a multi-PR artifact, use the
-  `code-review-page` skill. Pin exact SHAs, build a fresh integration worktree,
-  measure complexity at base and head, and never claim a tool ran unless it did.
+- For an HTML review of a branch or one or more PRs, follow `code-review-page`.
+  Find the user installation of `review-walkthrough@trailofbits` in
+  `claude plugin list --json`. Read `skills/review-walkthrough/SKILL.md` under
+  its `installPath`. If the plugin is missing, report the blocker.
 - Do not rewrite the code as a review. If a fix is requested, keep it minimal and
   re-run the verification that exposed the issue.
 - Run the ablation pass on any fix you apply: remove helpers, options, and layers

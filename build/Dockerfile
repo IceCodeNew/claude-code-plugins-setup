@@ -295,18 +295,15 @@ for p in redis-development modern-web-guidance; do
     claude plugin disable "$p@claude-plugins-official" --scope user
 done
 
-# Skills go to ~/.claude/skills first, then every one is linked into ~/.agents/skills for Codex.
-# Install the retained skills from their upstream repositories instead of a vendored
-# bundle; direct upstreams keep the skill content and metadata current. The
-# writing-* plugins in section 3 replace the former Chinese and Japanese technical
-# writing skills; ux-writing and better-readme stay installed but unassigned.
 bash "${HOME}/.local/share/mise/installs/github-redhat-et-ripwire/latest/skills/install.sh"
 
 for s in \
-    IceCodeNew/code-review-page-kit \
+    IceCodeNew/skills/axiomatic-design-audit \
+    IceCodeNew/skills/code-review-page \
+    IceCodeNew/skills/devflow \
+    IceCodeNew/skills/testing-discipline \
     lichuang/how-to-read-code \
     tw93/Waza \
-    mattpocock/skills/skills/engineering/tdd \
     forrestchang/andrej-karpathy-skills/skills/karpathy-guidelines \
     PsiACE/skills/skills/fast-rust \
     PsiACE/skills/skills/friendly-python \
@@ -332,6 +329,14 @@ mkdir -p "${HOME}/.agents/skills"
 for s in "${HOME}"/.claude/skills/*; do
     ln -sfn "$s" "${HOME}/.agents/skills/${s##*/}"
 done
+
+# The renderer ships in a versioned plugin directory outside ~/.claude/skills.
+walkthrough=$(claude plugin list --json | jq -er '
+    .[] | select(.id == "review-walkthrough@trailofbits" and .scope == "user") | .installPath')
+ln -s "${walkthrough}/skills/review-walkthrough" "${HOME}/.agents/skills/review-walkthrough"
+
+curl -fsSL https://raw.githubusercontent.com/IceCodeNew/skills/master/system-prompt.md \
+    -o "${HOME}/.claude/CLAUDE.md"
 EOF
 
 
@@ -507,6 +512,9 @@ CONFIG
 mise reshim
 /usr/bin/python3.13 -E -s /opt/claude-safety/hooks/configure-claude.py
 /entrypoint.sh --init-mcp
+mkdir -p "${HOME}/.codex"
+ln -s "${HOME}/.claude/CLAUDE.md" "${HOME}/.codex/AGENTS.md"
+ln -s "${HOME}/.claude/CLAUDE.md" "${HOME}/.agents/AGENTS.md"
 /usr/local/bin/ccr refresh --strict
 cat >> "${HOME}/.bashrc" <<'ALIASES'
 alias rm='printf "%s\n" "Use trash-put -- <path>; trash-restore recovers files." >&2; false'
@@ -568,7 +576,22 @@ jq -e '.enabledPlugins["nowledge-mem@nowledge-community"] == true and .enabledPl
 jq -e '.enabledPlugins["rust-review@trailofbits"] == true' "${HOME}/.local/state/cc-router/profiles/review/settings.json"
 jq -e '.enabledPlugins["rust-review@trailofbits"] == false' "${HOME}/.local/state/cc-router/profiles/rust/settings.json"
 test -r "${HOME}/.claude/agents/ccr-router.md"
-test -r "${HOME}/.claude/skills/code-review-page/SKILL.md"
+test -s "${HOME}/.claude/CLAUDE.md"
+test "${HOME}/.local/state/cc-router/claude/CLAUDE.md" -ef "${HOME}/.claude/CLAUDE.md"
+test "${HOME}/.agents/AGENTS.md" -ef "${HOME}/.claude/CLAUDE.md"
+test "${HOME}/.codex/AGENTS.md" -ef "${HOME}/.claude/CLAUDE.md"
+test ! -e "${HOME}/.claude/skills/tdd"
+for skill in axiomatic-design-audit code-review-page devflow testing-discipline; do
+    dir="${HOME}/.claude/skills/$skill"
+    test -s "$dir/SKILL.md"
+    jq -e --arg skill "$skill" '.repoUrl == "https://github.com/IceCodeNew/skills" and .subpath == $skill' \
+        "$dir/.openskills.json" >/dev/null
+    test "${HOME}/.agents/skills/$skill" -ef "$dir"
+done
+test -r "${HOME}/.claude/skills/devflow/scripts/devflow.py"
+for file in SKILL.md scripts/render_walkthrough.py template.html; do
+    test -r "${HOME}/.agents/skills/review-walkthrough/$file"
+done
 test -r "${HOME}/.claude/skills/how-to-read-code/SKILL.md"
 test -r "${HOME}/.claude/skills/how-to-read-code/templates/report-template.md"
 test "$(readlink "${HOME}/.agents/skills/how-to-read-code")" = "${HOME}/.claude/skills/how-to-read-code"
