@@ -130,7 +130,8 @@
         "searching-with-fff",
         "how-to-read-code",
         "health",
-        "axiomatic-design-audit"
+        "axiomatic-design-audit",
+        "devflow"
       ],
       "mcp": [
         "fff"
@@ -160,6 +161,8 @@
         "迁移",
         "规划",
         "设计",
+        "devflow",
+        "开发流程",
         "coupling",
         "耦合"
       ]

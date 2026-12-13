@@ -802,6 +802,7 @@ class Profiles(unittest.TestCase):
         expected = {
             "axiomatic-design-audit": {"dev", "review", "oracle"},
             "code-review-page": {"review"},
+            "devflow": {"dev"},
             "testing-discipline": {"dev", "rust", "go", "python", "frontend"},
         }
         for skill, roles in expected.items():

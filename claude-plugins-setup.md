@@ -333,6 +333,7 @@ Cloudflare CLI 与技能分开安装。Cloudflare 在 [cloudflare/skills](https:
 | `how-to-read-code` | lichuang/how-to-read-code | dev / rust / go / python；review 配置中用于整仓库阅读 |
 | `axiomatic-design-audit` | IceCodeNew/skills/axiomatic-design-audit | dev / review / oracle |
 | `code-review-page` | IceCodeNew/skills/code-review-page | review |
+| `devflow` | IceCodeNew/skills/devflow | dev |
 
 `ux-writing` 和 `better-readme` 保留安装，但不分配给任何配置，默认不加载。
 
@@ -361,6 +362,7 @@ cd ~
 for s in \
   IceCodeNew/skills/axiomatic-design-audit \
   IceCodeNew/skills/code-review-page \
+  IceCodeNew/skills/devflow \
   IceCodeNew/skills/testing-discipline \
   lichuang/how-to-read-code \
   tw93/Waza \
@@ -404,7 +406,7 @@ fi
   walkthrough=$(claude plugin list --json | jq -er '
     .[] | select(.id == "review-walkthrough@trailofbits" and .scope == "user") | .installPath')
   mkdir -p "$HOME/.agents/skills"
-  for skill in axiomatic-design-audit code-review-page testing-discipline; do
+  for skill in axiomatic-design-audit code-review-page devflow testing-discipline; do
     ln -sfnT "$HOME/.claude/skills/$skill" "$HOME/.agents/skills/$skill"
   done
   ln -sfnT "$walkthrough/skills/review-walkthrough" "$HOME/.agents/skills/review-walkthrough"

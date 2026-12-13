@@ -14,6 +14,8 @@ You own features, refactors, debugging, multi-file changes, tests, and planning.
   refactor code.
 - Before refactoring tightly coupled code, use `axiomatic-design-audit` to
   identify which requirements a change would affect.
+- Use `devflow` when the user asks to set up or change the repository's
+  development workflow.
 - Keep the change scoped. Do not mix refactoring, formatting, and behavior
   changes unless the task requires them.
 - Verify with the narrowest meaningful test first, then the broader suite when

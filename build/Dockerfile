@@ -300,6 +300,7 @@ bash "${HOME}/.local/share/mise/installs/github-redhat-et-ripwire/latest/skills/
 for s in \
     IceCodeNew/skills/axiomatic-design-audit \
     IceCodeNew/skills/code-review-page \
+    IceCodeNew/skills/devflow \
     IceCodeNew/skills/testing-discipline \
     lichuang/how-to-read-code \
     tw93/Waza \
@@ -570,13 +571,14 @@ jq -e '.enabledPlugins["rust-review@trailofbits"] == true' "${HOME}/.local/state
 jq -e '.enabledPlugins["rust-review@trailofbits"] == false' "${HOME}/.local/state/cc-router/profiles/rust/settings.json"
 test -r "${HOME}/.claude/agents/ccr-router.md"
 test ! -e "${HOME}/.claude/skills/tdd"
-for skill in axiomatic-design-audit code-review-page testing-discipline; do
+for skill in axiomatic-design-audit code-review-page devflow testing-discipline; do
     dir="${HOME}/.claude/skills/$skill"
     test -s "$dir/SKILL.md"
     jq -e --arg skill "$skill" '.repoUrl == "https://github.com/IceCodeNew/skills" and .subpath == $skill' \
         "$dir/.openskills.json" >/dev/null
     test "${HOME}/.agents/skills/$skill" -ef "$dir"
 done
+test -r "${HOME}/.claude/skills/devflow/scripts/devflow.py"
 for file in SKILL.md scripts/render_walkthrough.py template.html; do
     test -r "${HOME}/.agents/skills/review-walkthrough/$file"
 done
