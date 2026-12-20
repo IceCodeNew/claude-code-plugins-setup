@@ -37,8 +37,52 @@ WRAPPER_VALUE_FLAGS = {
 }
 
 
+SHELL_LANGUAGES = {"shell", "sh", "bash", "zsh", "dash", "ksh", "fish"}
+SAFE_SCRIPT_LANGUAGES = {"python", "javascript", "typescript"}
+
+
 class PolicyError(Exception):
     """The operation cannot be checked safely."""
+
+
+def shell_texts(payload):
+    """Extract shell command strings from Bash or context-mode MCP execution tools."""
+    tool = payload.get("tool_name", "")
+    values = payload.get("tool_input") or {}
+    if not tool or tool == "Bash":
+        command = values.get("command", "")
+        if not isinstance(command, str):
+            raise PolicyError("Bash command must be a string")
+        return [command]
+    if tool.endswith("__merge_pull_request"):
+        return []
+    if tool.endswith(("__ctx_execute", "__ctx_execute_file")):
+        language = values.get("language")
+        code = values.get("code")
+        if not isinstance(language, str) or not isinstance(code, str):
+            raise PolicyError("ctx_execute requires literal language and code")
+        normalized = language.strip().lower()
+        if normalized in SHELL_LANGUAGES:
+            return [code]
+        if normalized in SAFE_SCRIPT_LANGUAGES:
+            return []
+        raise PolicyError(f"Unsupported ctx_execute language: {language}")
+    if tool.endswith(("__ctx_batch", "__ctx_batch_execute")):
+        batch = values.get("commands")
+        if not isinstance(batch, list):
+            raise PolicyError("ctx_batch requires a list of literal shell commands")
+        extracted = []
+        for item in batch:
+            if isinstance(item, str):
+                extracted.append(item)
+            elif isinstance(item, dict) and isinstance(item.get("command"), str):
+                extracted.append(item["command"])
+            else:
+                raise PolicyError(
+                    "ctx_batch requires literal shell command strings or objects"
+                )
+        return extracted
+    raise PolicyError(f"Unsupported tool for shell safety check: {tool}")
 
 
 def deny(reason):

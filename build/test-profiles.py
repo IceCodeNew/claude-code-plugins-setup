@@ -344,7 +344,7 @@ class Profiles(unittest.TestCase):
         )
         self.assertNotIn("deniedMcpServers", router)
         self.assertEqual(router["agent"], "ccr-router")
-        self.assertEqual(set(router["hooks"]), {"UserPromptSubmit"})
+        self.assertEqual(set(router["hooks"]), {"UserPromptSubmit", "PreToolUse"})
         router_mcp = json.loads((self.state / "runtime/router-mcp.json").read_text())
         self.assertIn("fff", router_mcp["mcpServers"])
 
@@ -501,10 +501,69 @@ class Profiles(unittest.TestCase):
             settings = self.settings(name)
             self.assertIn("PreToolUse", settings["hooks"])
             self.assertIn("PostToolUse", settings["hooks"])
+            for group in settings["hooks"]["PreToolUse"]:
+                matcher = group["matcher"]
+                for target in targets:
+                    self.assertIsNotNone(re.search(matcher, target), (name, matcher, target))
+                if Path(group["hooks"][0]["args"][-1]).name == "protected-branches.py":
+                    self.assertIsNotNone(
+                        re.search(
+                            matcher,
+                            "mcp__plugin_github_github__merge_pull_request",
+                        ),
+                        (name, matcher),
+                    )
         router = json.loads(
             (self.state / "runtime/router-settings.json").read_text()
         )
-        self.assertNotIn("PreToolUse", router["hooks"])
+        self.assertIn("PreToolUse", router["hooks"])
+        self.assertNotIn("PostToolUse", router["hooks"])
+        router_pre_scripts = {
+            Path(group["hooks"][0]["args"][-1]).name
+            for group in router["hooks"]["PreToolUse"]
+        }
+        self.assertEqual(
+            router_pre_scripts,
+            {"block-rm.py", "require-tmux.py", "protected-branches.py"},
+        )
+        router_prompt_scripts = [
+            Path(group["hooks"][0]["args"][-1]).name
+            for group in router["hooks"]["UserPromptSubmit"]
+        ]
+        self.assertEqual(
+            router_prompt_scripts,
+            ["route-hint.py", "protected-branches.py"],
+        )
+        for group in router["hooks"]["PreToolUse"]:
+            matcher = group["matcher"]
+            for target in targets:
+                self.assertIsNotNone(re.search(matcher, target), ("router", matcher, target))
+            if Path(group["hooks"][0]["args"][-1]).name == "protected-branches.py":
+                self.assertIsNotNone(
+                    re.search(
+                        matcher,
+                        "mcp__plugin_github_github__merge_pull_request",
+                    ),
+                    ("router", matcher),
+                )
+
+        # Keep ccr.py SAFETY_ROLES and configure-claude.py ROLES in lockstep.
+        # Pass SourceFileLoader explicitly because the container installs ccr without a .py suffix.
+        ccr_path = Path(CCR[-1])
+        ccr_spec = importlib.util.spec_from_file_location(
+            "ccr_mod",
+            ccr_path,
+            loader=importlib.machinery.SourceFileLoader("ccr_mod", str(ccr_path)),
+        )
+        cfg_spec = importlib.util.spec_from_file_location(
+            "cfg_mod", HOOKS / "configure-claude.py"
+        )
+        assert ccr_spec and ccr_spec.loader and cfg_spec and cfg_spec.loader
+        ccr_mod = importlib.util.module_from_spec(ccr_spec)
+        cfg_mod = importlib.util.module_from_spec(cfg_spec)
+        ccr_spec.loader.exec_module(ccr_mod)
+        cfg_spec.loader.exec_module(cfg_mod)
+        self.assertEqual(ccr_mod.SAFETY_ROLES, cfg_mod.ROLES)
 
     def test_prompts_include_contract_and_router_index(self):
         for name in self.manifest["profiles"]:

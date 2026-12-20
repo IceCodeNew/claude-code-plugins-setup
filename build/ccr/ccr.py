@@ -54,14 +54,15 @@ ROUTER_DESCRIPTION = (
 )
 ROUTER_DISALLOWED_TOOLS = ("Edit", "Write", "NotebookEdit", "Agent", "Workflow")
 SAFETY_ROLES = {
-    "block-rm": ("PreToolUse", "Bash"),
-    "require-tmux": ("PreToolUse", "Bash"),
+    "block-rm": ("PreToolUse", "Bash|mcp__.*__ctx_(?:execute(?:_file)?|batch(?:_execute)?)"),
+    "require-tmux": ("PreToolUse", "Bash|mcp__.*__ctx_(?:execute(?:_file)?|batch(?:_execute)?)"),
     "protected-branches": (
         "PreToolUse",
-        "Bash|mcp__.*__merge_pull_request",
+        "Bash|mcp__.*__merge_pull_request|mcp__.*__ctx_(?:execute(?:_file)?|batch(?:_execute)?)",
     ),
     "post-edit-check": ("PostToolUse", "Write|Edit"),
 }
+ROUTER_SAFETY_ROLES = ("block-rm", "require-tmux", "protected-branches")
 # Settings that make providers and credentials work; copied from the user's
 # settings because profile sessions deliberately ignore user settings.
 AUTH_KEYS = (
@@ -662,25 +663,29 @@ def safety_hooks(roles: list[str], root: Path) -> dict:
     return hooks
 
 
-def router_hooks(root: Path) -> dict:
+def router_hooks(root: Path, config: Path) -> dict:
     script = root / "route-hint.py"
     if not script.is_file():
         raise CcrError(f"Missing route hint hook: {script}")
-    return {
-        "UserPromptSubmit": [
-            {
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": hook_python(),
-                        "args": ["-E", "-s", str(script)],
-                        "timeout": 5,
-                        "onFailure": "continue",
-                    }
-                ]
-            }
-        ]
-    }
+    hooks = safety_hooks(
+        enabled_safety_roles(list(ROUTER_SAFETY_ROLES), config),
+        root,
+    )
+    hooks.setdefault("UserPromptSubmit", []).insert(
+        0,
+        {
+            "hooks": [
+                {
+                    "type": "command",
+                    "command": hook_python(),
+                    "args": ["-E", "-s", str(script)],
+                    "timeout": 5,
+                    "onFailure": "continue",
+                }
+            ]
+        },
+    )
+    return hooks
 
 
 def enabled_safety_roles(roles: list[str], config: Path) -> list[str]:
@@ -775,7 +780,7 @@ def router_settings(
             skill: ("on" if skill in enabled_skills else "off") for skill in skills
         },
         "permissions": router_permissions(),
-        "hooks": router_hooks(hooks_root),
+        "hooks": router_hooks(hooks_root, config),
         "env": {
             "CCR_HOME": str(state),
             "CCR_PROFILE": "router",
