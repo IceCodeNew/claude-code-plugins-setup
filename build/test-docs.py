@@ -1,5 +1,6 @@
 """Check runnable documentation entrypoints and repository-local navigation."""
 
+import json
 import re
 import tomllib
 import unittest
@@ -24,6 +25,38 @@ def anchors(text):
         counts[slug] = count + 1
         result.add(slug + (f"-{count}" if count else ""))
     return result
+
+
+def parse_plugin_commands(text):
+    """Extract installed and disabled plugin IDs from shell loops and direct installs."""
+    installs, disabled = set(), set()
+    lines = re.sub(r"\\\n", " ", text).splitlines()
+    index = 0
+    while index < len(lines):
+        line = lines[index].strip()
+        loop = re.match(r"^for p in (.+?)(?:;\s*do)?$", line)
+        if loop:
+            items = loop.group(1).split()
+            cursor = index + 1
+            while cursor < len(lines) and lines[cursor].strip() != "done":
+                body = lines[cursor].strip()
+                inst = re.search(r'claude plugin install "\$p@([^"]+)"', body)
+                dis = re.search(r'claude plugin disable "\$p@([^"]+)"', body)
+                if inst:
+                    installs.update(f"{item}@{inst.group(1)}" for item in items)
+                if dis:
+                    disabled.update(f"{item}@{dis.group(1)}" for item in items)
+                cursor += 1
+            index = cursor + 1
+            continue
+        inst = re.search(r'claude plugin install ([^\s"$]+@[^\s"]+)', line)
+        dis = re.search(r'claude plugin disable ([^\s"$]+@[^\s"]+)', line)
+        if inst:
+            installs.add(inst.group(1))
+        if dis:
+            disabled.add(dis.group(1))
+        index += 1
+    return installs, disabled
 
 
 class UserDocumentation(unittest.TestCase):
@@ -69,13 +102,15 @@ class UserDocumentation(unittest.TestCase):
         self.assertIn("trash-put", alias)
         self.assertIn("false", alias)
 
-    def test_manual_installs_every_required_waza_skill(self):
-        """Given the manual / When Waza is installed / Then check, health and ui are present."""
+    def test_manual_installs_every_required_waza_plugin(self):
+        """Given the manual / When Waza is installed / Then all eight Waza plugins are installed."""
         setup = (ROOT / "claude-plugins-setup.md").read_text()
-        self.assertIn("tw93/Waza", setup)
-        self.assertIn("for s in check health hunt learn read think ui write; do", setup)
-        for skill in ("check", "health", "ui"):
-            self.assertIn(f"`{skill}`", setup)
+        self.assertIn("claude plugin marketplace add tw93/Waza", setup)
+        self.assertIn(
+            "for p in waza-check waza-health waza-hunt waza-learn waza-read waza-think waza-ui waza-write; do",
+            setup,
+        )
+        self.assertIn('claude plugin install "$p@waza" --scope user', setup)
 
     def test_manual_installs_the_same_openskills_sources_as_the_image(self):
         def sources(path):
@@ -92,19 +127,57 @@ class UserDocumentation(unittest.TestCase):
         dockerfile = (ROOT / "build/Dockerfile").read_text()
         inventory = (ROOT / "claude-plugins.tsv").read_text()
         setup = (ROOT / "claude-plugins-setup.md").read_text()
+        df_installed, df_disabled = parse_plugin_commands(dockerfile)
+        md_installed, md_disabled = parse_plugin_commands(setup)
+        rows = [line.split("\t") for line in inventory.splitlines() if line.strip()]
+        tsv_installed = {row[0] for row in rows}
+        tsv_disabled = {row[0] for row in rows if row[3] == "false"}
+        self.assertEqual(df_installed, tsv_installed)
+        self.assertEqual(df_disabled, tsv_disabled)
+        self.assertEqual(md_installed, tsv_installed)
+        self.assertEqual(md_disabled, tsv_disabled)
+        self.assertEqual(
+            set(re.findall(r"claude plugin marketplace add (\S+)", dockerfile)),
+            set(re.findall(r"claude plugin marketplace add (\S+)", setup)),
+        )
         deleted = (
-            "feature-dev",
             "code-review",
+            "code-simplifier",
             "pr-review-toolkit",
             "ralph-loop",
             "double-shot-latte",
+            "claude-session-driver",
             "session-report",
+            "superpowers",
+            "linear",
+            "hookify",
+            "security-guidance",
+            "insecure-defaults",
+            "regression-hunt",
+            "vulnerability-triage-brocards",
+            "writing-personal",
         )
         for plugin in deleted:
-            self.assertNotIn(f"claude plugin install {plugin}", dockerfile)
+            self.assertFalse(
+                any(pid.startswith(f"{plugin}@") for pid in df_installed), plugin
+            )
+            self.assertFalse(
+                any(pid.startswith(f"{plugin}@") for pid in md_installed), plugin
+            )
             self.assertNotIn(f"{plugin}@", inventory)
-            self.assertNotIn(f"claude plugin install {plugin}", setup)
-        for plugin in ("hookify", "skill-creator", "redis-development"):
+        for plugin in (
+            "coderabbit",
+            "context-mode",
+            "feature-dev",
+            "redis-development",
+            "skill-creator",
+            "typesafe",
+            "playground",
+            "document-skills",
+            "kami",
+            "slidev",
+            "waza-check",
+        ):
             self.assertIn(f"{plugin}@", inventory)
 
     def test_manual_tools_cover_every_post_edit_linter(self):
@@ -133,6 +206,22 @@ class UserDocumentation(unittest.TestCase):
         ownership = setup.split("### 3.1 插件归属", 1)[1].split("## 4.", 1)[0]
         for name in disabled:
             self.assertIn(f"`{name}`", ownership, name)
+
+        manifest = json.loads((ROOT / "build/profiles/profiles.json").read_text())
+        assigned: dict[str, set[str]] = {}
+        for plugin in manifest["router"].get("plugins", []):
+            assigned.setdefault(plugin, set()).add("router")
+        for profile_name, profile in manifest["profiles"].items():
+            for plugin in profile.get("plugins", []):
+                assigned.setdefault(plugin, set()).add(profile_name)
+        for row in rows:
+            plugin_id, _, _, _, roles_col = row
+            expected = (
+                {"-"}
+                if plugin_id in manifest["unassignedPlugins"]
+                else assigned.get(plugin_id, set())
+            )
+            self.assertEqual(set(roles_col.split(",")), expected, plugin_id)
 
 
 if __name__ == "__main__":

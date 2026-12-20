@@ -75,11 +75,11 @@ exec bash
 
 | 条目 | 用途 |
 |---|---|
-| `node = "26"` | firecrawl 的 npx 兜底、superpowers、claude-session-driver、pyright 运行时、modern-web-guidance |
+| `node = "26"` | context-mode（要求 Node >= 24.15.0）、firecrawl 的 npx 兜底、pyright 运行时、modern-web-guidance |
 | `bun` | telegram 的 stdio MCP |
 | `uv` | 创建和管理共享 Python venv（2.2 节） |
-| `gh`、`jq` | commit-commands、coderabbit、remember |
-| `claude-code` | Claude Code 本身；remember、security-guidance 也会调用 `claude` |
+| `gh`、`jq` | commit-commands、coderabbit、gh-cli、remember、评审与镜像检查 |
+| `claude-code` | Claude Code 本身；remember 也会调用 `claude` |
 | `go`、`"go:golang.org/x/tools/gopls"` | gopls-lsp |
 | `rust`（带 `rust-src`、`rust-analyzer` 组件） | rust-analyzer-lsp。mise 的 minimal profile 没有 rust-src，rust-analyzer 无法分析标准库；rust-analyzer 使用 rustup 组件，版本与工具链一致 |
 | `"npm:typescript" = "6"` | typescript 7 是 Go 原生版，包里没有 `tsserver.js`，typescript-language-server 6.0.0 无法使用 |
@@ -132,12 +132,12 @@ mise install
 
 Cloudflare 在 [cf 发布文章](https://blog.cloudflare.com/cloudflare-cf-cli-launch/)中介绍 `cf cli search`、默认 JSON 输出和 `cloudflare.config.ts`。[官方仓库](https://github.com/cloudflare/cf)的安装命令是 `npm i -g cf`；这里用 mise 的 `npm:cf` 管理同一个包，要求 Node.js 22 或更高。Dockerfile 固定 cf 版本，由 Renovate 更新。
 
-Wrangler 按需安装。现有 wrangler skill 和尚未迁移的项目仍可能使用它。
+以下工具按需安装。Wrangler 用于尚未迁移到 `cf` 的项目，Cookey CLI 用于 `website-login` 技能复用手机端已认证浏览器会话。
 
 ```bash
 mise use -g wrangler@latest        # cloudflare 插件的 wrangler skill；skill 优先用项目本地 wrangler
 mise use -g cloudflared@latest     # 只在 cloudflare 的 tunnel 参考文档里出现
-mise use -g conda:graphviz@latest  # superpowers 的 render-graphs.js 生成 SVG 用
+mise use -g npm:@cookey/cli@latest # website-login 技能的 Cookey CLI（按需）
 ```
 
 coderabbit 的 skill 示例使用 `cr`，mise 的 zip 只提供 `coderabbit`。需要时添加别名：
@@ -148,15 +148,15 @@ echo "alias cr=coderabbit" >> ~/.bashrc
 
 ### 2.2 环境变量和共享 Python venv
 
-两个插件和一个技能需要第三方 Python 包，统一装入一个 uv venv：
+三个插件需要第三方 Python 包，统一装入一个 uv venv：
 
 | 插件 | 包 | venv 的用途 |
 |---|---|---|
-| security-guidance | claude-agent-sdk | hook 用 `sg-python.sh` 按 python3.13 → 3.10 → python3 的顺序查找解释器。venv 激活后找到 venv 中的 python3.13，SDK 可直接 import。`~/.claude/security/agent-sdk-venv` 软链接到这个 venv，claude 不在已激活 mise 的 shell 中启动时也能使用 |
+| skill-creator | pyyaml | `scripts/quick_validate.py` 需要 `import yaml` |
 | pyright-lsp | pyright | venv 的 `bin/` 提供 `pyright-langserver`，运行时使用 mise 的 node |
-| read 技能（第 4 节） | readability-lxml、html2text | 本地网页正文提取；缺少时退回标准库解析，输出质量较差 |
+| waza-read 插件（第 3 节） | readability-lxml、html2text | 本地网页正文提取；缺少时退回标准库解析，输出质量较差 |
 
-venv 固定 Python 3.13：`sg-python.sh` 只探测 python3.13 到 3.10，3.14 会被跳过。`create = true` 时 mise 调用 uv 建 venv；系统没有 3.13 时 uv 自行下载。
+venv 固定 Python 3.13，与基础镜像 `/usr/bin/python3.13` 保持一致。`create = true` 时 mise 调用 uv 建 venv；系统没有 3.13 时 uv 自行下载。
 
 `GITHUB_PERSONAL_ACCESS_TOKEN` 供 github MCP 使用，从 gh 登录 token 读取。gh 未安装或未登录时为空，不影响 mise。也可以在 shell 配置中导出，两处只保留一处。
 
@@ -164,7 +164,7 @@ venv 固定 Python 3.13：`sg-python.sh` 只探测 python3.13 到 3.10，3.14 �
 cat >> ~/.config/mise/config.toml <<'EOF'
 
 [env]
-# Claude 插件共用的 uv venv（security-guidance、pyright-lsp），mise 激活时自动创建并加入 PATH
+# Claude 插件共用的 uv venv（skill-creator、pyright-lsp、waza-read），mise 激活时自动创建并加入 PATH
 _.python.venv = { path = "{{ env.HOME }}/.local/share/claude-plugins-venv", create = true, python = "3.13" }
 # github MCP 用；从 mise 装的 gh 读取登录 token，gh 未安装或未登录时为空
 GITHUB_PERSONAL_ACCESS_TOKEN = "{{ exec(command='for g in $HOME/.local/share/mise/installs/gh/latest/*/bin/gh; do $g auth token 2>/dev/null || true; done') }}"
@@ -175,58 +175,64 @@ EOF
 exec bash   # 重新激活 mise，venv 在这一步创建
 
 V=~/.local/share/claude-plugins-venv
-uv pip install --python "$V/bin/python" claude-agent-sdk pyyaml pyright readability-lxml html2text
-
-# security-guidance 的回退路径指向共享 venv
-mkdir -p ~/.claude/security
-[ -L ~/.claude/security/agent-sdk-venv ] || rm -rf ~/.claude/security/agent-sdk-venv
-ln -sfn "$V" ~/.claude/security/agent-sdk-venv
+uv pip install --python "$V/bin/python" pyyaml pyright readability-lxml html2text
 ```
 
 升级这几个包：
 
 ```bash
-uv pip install --python ~/.local/share/claude-plugins-venv/bin/python -U claude-agent-sdk pyyaml pyright readability-lxml html2text
+uv pip install --python ~/.local/share/claude-plugins-venv/bin/python -U pyyaml pyright readability-lxml html2text
 ```
 
-副作用：`_.python.venv` 写在全局配置中，所有激活 mise 的 shell 都会激活这个 venv。`python`、`python3` 指向它，`VIRTUAL_ENV` 也会被设置。在其他 uv 项目中运行 `uv` 时，它会提示 `VIRTUAL_ENV` 与项目 `.venv` 不一致并忽略，不影响结果。venv 的 `bin/` 还会提供 SDK 依赖带入的 `mcp`、`uvicorn`、`httpx2` 等命令。
+副作用：`_.python.venv` 写在全局配置中，所有激活 mise 的 shell 都会激活这个 venv。`python`、`python3` 指向它，`VIRTUAL_ENV` 也会被设置。在其他 uv 项目中运行 `uv` 时，它会提示 `VIRTUAL_ENV` 与项目 `.venv` 不一致并忽略，不影响结果。
 
-IDE 等不经过 `mise activate` 的方式启动 claude 时，venv 不在 PATH：security-guidance 通过软链接仍可使用，pyright-lsp 找不到 `python`。
+IDE 等不经过 `mise activate` 的方式启动 claude 时，venv 不在 PATH：pyright-lsp 找不到 `python`。
 
 ---
 
 ## 3. 添加 marketplace 并安装插件
 
-scope 默认是 user。
+scope 默认是 user。优先安装上游维护的 Claude Code 原生插件，只有未提供插件市场或只暴露合集包的技能才在第 4 节以独立技能安装。
 
 ```bash
 claude plugin marketplace add anthropics/claude-plugins-official
+claude plugin marketplace add anthropics/skills
 claude plugin marketplace add https://github.com/nowledge-co/community.git
 claude plugin marketplace add pydantic/skills
 claude plugin marketplace add JetBrains/go-modern-guidelines
-claude plugin marketplace add obra/superpowers-marketplace
 claude plugin marketplace add typesafe-ai/skills
 claude plugin marketplace add trailofbits/skills
 claude plugin marketplace add IceCodeNew/the-elements-of-style
+claude plugin marketplace add mksglu/context-mode
+claude plugin marketplace add tw93/Waza
+claude plugin marketplace add tw93/kami
+claude plugin marketplace add slidevjs/slidev
 claude plugin marketplace update
 ```
 
-安装官方插件。Entire 官方插件在 [4.5 节](#45-entire-cli-与官方技能)安装。
+安装官方与社区插件。Entire 官方插件在 [4.5 节](#45-entire-cli-与官方技能)安装。
 
 ```bash
 for p in \
-  claude-code-setup claude-md-management claude-security cloudflare code-simplifier \
-  coderabbit commit-commands context7 firecrawl github gopls-lsp hookify linear \
-  modern-web-guidance pyright-lsp redis-development remember rust-analyzer-lsp \
-  security-guidance skill-creator superpowers telegram typescript-lsp
+  claude-code-setup claude-md-management claude-security cloudflare \
+  coderabbit commit-commands context7 feature-dev firecrawl github gopls-lsp \
+  modern-web-guidance playground pyright-lsp redis-development remember \
+  rust-analyzer-lsp skill-creator telegram typescript-lsp
 do
   claude plugin install "$p@claude-plugins-official" --scope user
 done
 claude plugin install nowledge-mem@nowledge-community --scope user
 claude plugin install pydantic@pydantic-skills --scope user
 claude plugin install modern-go-guidelines@goland-claude-marketplace --scope user
-claude plugin install claude-session-driver@superpowers-marketplace --scope user
 claude plugin install typesafe@typesafe-ai --scope user
+claude plugin install context-mode@context-mode --scope user
+claude plugin install document-skills@anthropic-agent-skills --scope user
+claude plugin install kami@kami --scope user
+claude plugin install slidev@slidev-plugins --scope user
+
+for p in waza-check waza-health waza-hunt waza-learn waza-read waza-think waza-ui waza-write; do
+  claude plugin install "$p@waza" --scope user
+done
 ```
 
 安装 [Trail of Bits 插件](https://github.com/trailofbits/skills)：
@@ -234,42 +240,42 @@ claude plugin install typesafe@typesafe-ai --scope user
 ```bash
 for p in \
     agentic-actions-auditor audit-context-building differential-review fp-check gh-cli \
-    insecure-defaults modern-python regression-hunt review-walkthrough rust-review \
-    sharp-edges static-analysis supply-chain-risk-auditor variant-analysis vulnerability-triage-brocards
+    modern-python review-walkthrough rust-review \
+    sharp-edges static-analysis supply-chain-risk-auditor variant-analysis
 do
     claude plugin install "$p@trailofbits" --scope user
 done
 ```
 
-插件保留上游名称，用完整 ID 中的 `@trailofbits` 区分来源，例如 `differential-review@trailofbits`，技能用 `/differential-review:differential-review` 调用。更新时运行 `claude plugin marketplace update trailofbits` 和 `claude plugin update <插件名>@trailofbits`；在 `/plugin` 的 Marketplaces 中为 `trailofbits` 开启 auto-update 后可自动更新，不需要本地转换。
+插件保留上游名称，用完整 ID 中的 `@trailofbits` 区分来源，例如 `differential-review@trailofbits`，技能用 `/differential-review:differential-review` 调用。`static-analysis@trailofbits` 一并提供 `semgrep`、`codeql` 和 `sarif-parsing` 三个技能。更新时运行 `claude plugin marketplace update trailofbits` 和 `claude plugin update <插件名>@trailofbits`；在 `/plugin` 的 Marketplaces 中为 `trailofbits` 开启 auto-update 后可自动更新，不需要本地转换。
 
-安装写作技能插件（[the-elements-of-style](https://github.com/IceCodeNew/the-elements-of-style)）。Claude Code 的 marketplace 把每个技能列为独立插件，因此五个技能分别安装。插件默认禁用，由 ccr 按角色启用：
+安装写作技能插件（[the-elements-of-style](https://github.com/IceCodeNew/the-elements-of-style)）。Claude Code 的 marketplace 把每个技能列为独立插件，因此四个技能分别安装（上游已在 v2 移除 `writing-personal`）。插件默认禁用，由 ccr 按角色启用：
 
 ```bash
-for p in writing-tech writing-personal writing-en writing-ja writing-zh; do
+for p in writing-tech writing-en writing-ja writing-zh; do
   claude plugin install "$p@elements-of-style" --scope user
 done
 ```
 
 写作组合见 [3.2 写作技能组合](#32-写作技能组合)。
 
-`fp-check` 包含 Stop 和 SubagentStop prompt hooks，可能增加模型调用费用；本仓库只在 `review` 配置启用它，路由和其他配置不加载。`gh-cli` 的 hooks 拦截 GitHub 网页抓取及 curl/wget 请求，改用 `gh`，并通过 PATH shim 限制部分 `gh` 用法；它在 `dev`、`rust`、`go`、`python`、`frontend`、`review` 配置启用。认证见[登录与认证](#5-登录与认证)。会话结束会删除该会话的 `gh-clones-<session_id>` 临时克隆目录，其中的修改也会丢失；需要保留的工作放在其他目录。
+`fp-check` 包含 Stop 和 SubagentStop prompt hooks，可能增加模型调用费用；本仓库只在 `review` 配置启用它，路由和其他配置不加载。`remember` 只在 `router` 启用，避免每个子会话重复记录会话记忆。`context-mode` 通过本地沙箱与 SQLite FTS5 索引压缩大输出与长会话上下文（依赖 Node >= 24.15.0，内置 `node:sqlite`），在 `router` 和除 `quick` 外的 8 个专业角色启用，数据仅存于本机 `~/.context-mode`。`feature-dev` 在 `dev`、`oracle`、`review` 启用，直接提供官方只读子代理（`code-architect`、`code-explorer`、`code-reviewer`）。
 
-`modern-python` 添加 PATH shims，拦截直接运行的 python/pip/pipx/uv-pip 命令并提示改用 uv；它只在 `python` 角色启用，review 不重复启用。CodeQL、Semgrep 等分析工具按任务需要另行安装，安装插件不会安装这些工具。
+`gh-cli` 的 hooks 拦截 GitHub 网页抓取及 curl/wget 请求，改用 `gh`，并通过 PATH shim 限制部分 `gh` 用法；它在 `dev`、`rust`、`go`、`python`、`frontend`、`review` 配置启用。认证见[登录与认证](#5-登录与认证)。会话结束会删除该会话的 `gh-clones-<session_id>` 临时克隆目录，其中的修改也会丢失；需要保留的工作放在其他目录。
 
-`claude-session-driver` 使用 tmux 启动 worker。首次启动前，从它的 `driving-claude-code-sessions` 技能目录运行 `scripts/csd grant-consent`，worker 会跳过权限确认。安装并启用插件不会启动 worker。
+`modern-python` 添加 PATH shims，拦截直接运行的 python/pip/pipx/uv-pip 命令并提示改用 uv；它只在 `python` 角色启用，`review` 不重复启用，避免拦截只读检查命令。`modern-go-guidelines`（提供 `use-modern-go`）和 `pydantic` 在对应语言开发角色和 `review` 启用。CodeQL、Semgrep 等分析工具按任务需要另行安装，安装插件不会安装这些工具。
 
 `typesafe` 来自 [TypeSafe 官方技能仓库](https://github.com/typesafe-ai/skills)，提供 TypeSafe API 的使用说明，可用 `/typesafe:typesafe-ai` 调用。更新时运行 `claude plugin marketplace update typesafe-ai` 和 `claude plugin update typesafe@typesafe-ai`。使用 TypeSafe API 需要另行配置 API key，安装插件不需要。
 
 脚本或管道中 stdin/stdout 不是终端时，给需要确认的安装加 `-y`。
 
-`modern-web-guidance` 只由 frontend 配置启用；五个 `writing-*` 插件只由 ccr 配置启用。为 plain `claude` 保持禁用：
+`modern-web-guidance` 只由 `frontend` 配置启用；`redis-development` 保留安装但不默认启用；四个 `writing-*` 插件只由 `ccr` 配置启用。为 plain `claude` 保持禁用：
 
 ```bash
 for p in redis-development modern-web-guidance; do
   claude plugin disable "$p@claude-plugins-official" --scope user
 done
-for p in writing-tech writing-personal writing-en writing-ja writing-zh; do
+for p in writing-tech writing-en writing-ja writing-zh; do
   claude plugin disable "$p@elements-of-style" --scope user
 done
 ```
@@ -278,17 +284,17 @@ done
 
 插件只安装一次（user scope）。每个插件在 [profiles.json](build/profiles/profiles.json) 中归入一个或多个配置。运行 [4.8 的 `ccr refresh`](#48-路由配置与-ccr) 后，每个配置的 `settings.json` 显式禁用其他插件，并启用本配置的插件。
 
-49 个插件都有归属：47 个分派给 router 或某个配置，`skill-creator`、`redis-development` 不分派。user scope 默认启用 42 个：`redis-development`、`modern-web-guidance` 和五个 `writing-*` 插件保持禁用；`skill-creator` 不分派但保持启用。
+53 个插件都有归属：52 个分派给 router 或对应角色，`redis-development` 不分派。user scope 默认启用 47 个，禁用 6 个：`modern-web-guidance`、`redis-development`、`writing-tech`、`writing-en`、`writing-ja`、`writing-zh`。
 
 写作插件的归属见 [3.2](#32-写作技能组合)。
 
 插件清单和 Dockerfile 是安装内容的来源。
 
-环境安装 49 个插件（42 启用、7 禁用）。临时启用、排障和切换配置不需要重新联网；配置层只决定 `enabledPlugins` 和 `skillOverrides`。镜像只包含清单中的插件，未列出的插件不存在。
+环境安装 53 个插件（47 启用、6 禁用）。临时启用、排障和切换配置不需要重新联网；配置层只决定 `enabledPlugins` 和 `skillOverrides`。镜像只包含清单中的插件，未列出的插件不存在。
 
-`~/.claude/commands/` 下的命令承载评审、计划、研究和 hook/skill 创建流程：`/plan`、`/research`、`/feature`、`/review`、`/security-check`。命令正文是流程和验证要求，模型和用户都可调用。router 需要 session-driver、remember 和 nmem 的技能，因此不启用 `--disable-slash-commands`。实现类命令由 prompt 和 `disallowedTools` 限制。`ccr refresh` 把 [build/profiles/commands](build/profiles/commands) 同步到 `~/.claude/commands/`；同名但非 ccr 生成的文件会跳过并告警，不会覆盖用户自定义命令。
+`~/.claude/commands/` 下的命令承载评审、计划、研究和开发流程：`/plan`、`/research`、`/feature`、`/review`、`/security-check`。命令正文是流程和验证要求，模型和用户都可调用。router 需要 `context-mode`、`remember` 和 `nowledge-mem` 的技能，因此不启用 `--disable-slash-commands`。实现类命令由 prompt 和 `disallowedTools` 限制。`ccr refresh` 把 [build/profiles/commands](build/profiles/commands) 同步到 `~/.claude/commands/`；同名但非 ccr 生成的文件会跳过并告警，不会覆盖用户自定义命令。
 
-`ccr` 为所有会话生成共享配置目录 `~/.local/state/cc-router/claude/`，用 `--setting-sources user` 只加载该目录。目录中的 `settings.json` 只保留 `theme` 等少量偏好，不复制用户设置。`skills`、`commands`、`agents`、`plugins`、`.credentials.json` 符号链接到真实 `~/.claude`；`.claude.json` 保留 project trust，清空 user MCP。各配置再用 `--settings` 覆盖 `enabledPlugins` 和 hooks。这样用户 `settings.json`、user MCP 和专业配置的 hooks 不会进入会话，命令和 standalone skills 仍可使用。`fp-check` 只在 `review` 配置启用。
+`ccr` 为所有会话生成共享配置目录 `~/.local/state/cc-router/claude/`，用 `--setting-sources user` 只加载该目录。目录中的 `settings.json` 只保留 `theme` 等少量偏好，不复制用户设置。`skills`、`commands`、`agents`、`plugins`、`.credentials.json` 符号链接到真实 `~/.claude`；`.claude.json` 保留 project trust，清空 user MCP。各配置再用 `--settings` 覆盖 `enabledPlugins` 和 hooks。这样用户 `settings.json`、user MCP 和专业配置的 hooks 不会进入会话，命令、只读子代理和 standalone skills 仍可使用。`fp-check` 只在 `review` 配置启用。
 
 清单中的版本列只供核对，命令不据此锁定版本。批量安装前，先添加对应 marketplace：
 
@@ -304,40 +310,44 @@ claude plugin list
 
 ### 3.2 写作技能组合
 
-五个 `writing-*` 插件来自 [the-elements-of-style](https://github.com/IceCodeNew/the-elements-of-style)：`writing-tech` 管技术文本，`writing-personal` 管博客、文章和社交文本，`writing-en`、`writing-ja`、`writing-zh` 只放各自语言的规则。单 genre 配置直接使用已启用的技能。
+四个 `writing-*` 插件来自 [the-elements-of-style](https://github.com/IceCodeNew/the-elements-of-style)：`writing-tech` 管技术文本，`writing-en`、`writing-ja`、`writing-zh` 只放各自语言的规则（上游已移除 `writing-personal`）。
 
 - `dev`、`rust`、`go`、`python`、`frontend`、`review`、`oracle`、`librarian`：`writing-tech` + `writing-en` + `writing-zh`。中文和英文是常态组合。
-- `librarian`：额外启用 `writing-personal` 和 `writing-ja`。只有它的 prompt 补充一条互斥约束：同一篇文本不要同时加载 `writing-tech` 和 `writing-personal`。
-- `quick` 不启用写作插件和 `hookify`，保留 fff 搜索、ripwire 技能、单文件编辑和命令执行能力；本地只读搜索用 `--read-only` 强制。router 不启用写作插件。
+- `librarian`：额外启用 `writing-ja`。
+- `quick` 不启用写作插件和 `context-mode`，保留 fff 搜索、ripwire 技能、单文件编辑和命令执行能力；本地只读搜索用 `--read-only` 强制。router 不启用写作插件。
 
-`ux-writing` 和 `better-readme` 仍然安装，但不分派给任何配置，默认不加载。需要时在 [profiles.json](build/profiles/profiles.json) 的 `skills` 中分配，再运行 `ccr refresh`。
+`ux-writing` 在 `dev`、`review`、`librarian`、`frontend` 启用，`better-readme` 在 `dev`、`review`、`librarian` 启用，与 `i-see-n` `fast` 套件的文档规则保持一致。
 
 ---
 
 ## 4. 第三方技能
 
-技能通常跟随上游默认分支。保留技能从各自上游直装；ripwire 用发布包自带的安装脚本；其余用 openskills 装到 `~/.claude/skills`（`-g` 全局，`-y` 跳过交互）。中文和日文技术写作规则由第 3 节的 `writing-*` 插件提供。pydantic 和 modern-go-guidelines 以插件形式提供，已在第 3 节安装。
+技能通常跟随上游默认分支。已提供 Claude Code 原生插件的技能（Waza 8 个独立插件、`document-skills`、`kami`、`slidev`、`playground`、`pydantic`、`modern-go-guidelines`、Trail of Bits 系列、写作插件、`feature-dev` 只读子代理）已在第 3 节安装；本节只安装没有独立原生插件的技能，以及 ripwire 自带技能。
 
-Cloudflare CLI 与技能分开安装。Cloudflare 在 [cloudflare/skills](https://github.com/cloudflare/skills) 维护平台技能；第 3 节的 `cloudflare@claude-plugins-official` 已从该仓库安装，包含 cloudflare、wrangler、agents-sdk 等技能，本节不重复安装。该插件只供 Claude Code 使用，不通过镜像的 `~/.agents/skills` 提供给 Codex。使用 cf 时先运行 `cf --help`、`cf cli search "任务"` 发现命令。
+Cloudflare CLI 与技能分开安装。Cloudflare 在 [cloudflare/skills](https://github.com/cloudflare/skills) 维护平台技能；第 3 节的 `cloudflare@claude-plugins-official` 已从该仓库安装，包含 cloudflare、wrangler、agents-sdk 等技能，在 `router` 和 `dev` 启用，本节不重复安装。该插件只供 Claude Code 使用，不通过镜像的 `~/.agents/skills` 提供给 Codex。使用 cf 时先运行 `cf --help`、`cf cli search "任务"` 发现命令。
 
 ### 4.1 上游直装
 
-技能从各自上游直接安装（4.3）。
+以下独立技能从各自上游直接安装（4.3）：
 
-| 保留技能 | 上游 | 位置 |
+| 保留技能 | 上游 | 归属角色 |
 |---|---|---|
-| `check`、`health`、`hunt`、`learn`、`read`、`think`、`ui`、`write` | tw93/Waza | 完整安装；`ui` 在 frontend，`check` 在 review，`health` 在 dev，其余在 dev/librarian/oracle |
-| `testing-discipline` | IceCodeNew/skills/testing-discipline | dev / rust / go / python / frontend |
-| `karpathy-guidelines` | forrestchang/andrej-karpathy-skills | dev / oracle |
-| `fast-rust`、`piglet`、`modular-go`、`friendly-python` | PsiACE/skills | 开发角色：rust / python / go / python；review 不重复 |
-| `how-to-read-code` | lichuang/how-to-read-code | dev / rust / go / python；review 配置中用于整仓库阅读 |
+| `i-see-n` | IceCodeNew/skills/i-see-n | dev / rust / go / python / frontend / oracle / librarian（`fast` 套件）；review（完整套件） |
+| `testing-discipline` | IceCodeNew/skills/testing-discipline | dev / rust / go / python / frontend / review |
 | `axiomatic-design-audit` | IceCodeNew/skills/axiomatic-design-audit | dev / review / oracle |
 | `code-review-page` | IceCodeNew/skills/code-review-page | review |
 | `devflow` | IceCodeNew/skills/devflow | dev |
+| `team-onboarding` | IceCodeNew/skills/team-onboarding | dev / librarian |
+| `fast-rust`、`modular-go`、`friendly-python` | IceCodeNew/psiace-skills | 对应语言角色与 review（`piglet` 已合入 `friendly-python`） |
+| `how-to-read-code` | lichuang/how-to-read-code | dev / rust / go / python / frontend / review |
+| `reclaim-code-entropy` | Yevanchen/reclaim-code-entropy | dev / rust / go / python / frontend（apply）；review（audit） |
+| `scoped-change`、`worktree-pr`、`gh-stack` | scarletkc/agents、github/gh-stack | dev / rust / go / python / frontend（`gh-stack` 含 review） |
+| `ux-writing`、`better-readme` | scarletkc/agents、tommy0103/better-readme-skill | dev / review / librarian（`ux-writing` 含 frontend） |
+| `keel` | lencx/skills/skills/keel | dev / oracle |
+| `doc-coauthoring`、`internal-comms` | anthropics/skills | librarian |
+| `website-login` | Lakr233/Cookey/skills/website-login | librarian |
 
-`ux-writing` 和 `better-readme` 保留安装，但不分配给任何配置，默认不加载。
-
-`testing-discipline` 取代 `tdd`。如果主目录保留了旧技能，先按第 4.3 节安装 `testing-discipline`，再运行 `openskills remove tdd`。若 `~/.agents/skills/tdd` 仍指向旧目录，移除该链接。运行 `ccr refresh --strict`，确认没有未分类的技能。
+旧技能 `tdd`、`piglet`、`karpathy-guidelines`、`thermos`、`thermo-nuclear-review`、`thermo-nuclear-code-quality-review`、`test-audit` 已下线。Waza 的 8 个技能已改由第 3 节的 `@waza` 插件按角色提供；如果持久化主目录保留了旧独立技能目录，执行 `openskills remove` 清理后再运行 `ccr refresh --strict`。
 
 ### 4.2 ripwire 技能（官方 skills/install.sh）
 
@@ -351,11 +361,11 @@ ripwire 升级后技能列表可能变化，重新执行同一条命令即可：
 
 ### 4.3 其余技能（openskills）
 
-按子目录安装 [IceCodeNew/skills](https://github.com/IceCodeNew/skills) 中的技能，openskills 会在每个技能的 `.openskills.json` 中分别记录仓库和子路径。`openskills update` 沿用已记录的来源。如果持久化的主目录中已有其他来源的同名技能，先将对应的 `~/.claude/skills/<技能名>` 移到技能目录外备份，再执行安装命令。
+按子目录安装 [IceCodeNew/skills](https://github.com/IceCodeNew/skills) 与 [IceCodeNew/psiace-skills](https://github.com/IceCodeNew/psiace-skills) 中的技能，openskills 会在每个技能的 `.openskills.json` 中分别记录仓库和子路径。`openskills update` 沿用已记录的来源。如果持久化的主目录中已有其他来源的同名技能，先将对应的 `~/.claude/skills/<技能名>` 移到技能目录外备份，再执行安装命令。
 
-`code-review-page` 提供评审说明。`review` 角色使用第 3 节安装的 `review-walkthrough@trailofbits` 插件中的渲染器和模板。
+`code-review-page` 组合 `i-see-n` 与第 3 节安装的 `review-walkthrough@trailofbits` 渲染器和模板。
 
-`how-to-read-code` 在仓库根目录提供 `SKILL.md`，安装后按名称分派到实现角色。`review` 角色只在阅读整个仓库时使用它。
+`how-to-read-code` 在仓库根目录提供 `SKILL.md`，安装后按名称分派到实现角色与 `review`。
 
 ```bash
 cd ~
@@ -363,42 +373,42 @@ for s in \
   IceCodeNew/skills/axiomatic-design-audit \
   IceCodeNew/skills/code-review-page \
   IceCodeNew/skills/devflow \
+  IceCodeNew/skills/i-see-n \
+  IceCodeNew/skills/team-onboarding \
   IceCodeNew/skills/testing-discipline \
   lichuang/how-to-read-code \
-  tw93/Waza \
-  forrestchang/andrej-karpathy-skills/skills/karpathy-guidelines \
-  PsiACE/skills/skills/fast-rust \
-  PsiACE/skills/skills/friendly-python \
-  PsiACE/skills/skills/modular-go \
-  PsiACE/skills/skills/piglet \
+  IceCodeNew/psiace-skills/skills/fast-rust \
+  IceCodeNew/psiace-skills/skills/friendly-python \
+  IceCodeNew/psiace-skills/skills/modular-go \
   github/gh-stack/skills/gh-stack \
   Yevanchen/reclaim-code-entropy/skills/reclaim-code-entropy \
   scarletkc/agents/skills/scoped-change \
   scarletkc/agents/skills/ux-writing \
   scarletkc/agents/skills/worktree-pr \
-  cursor/plugins/thermos/skills/thermos \
-  cursor/plugins/thermos/skills/thermo-nuclear-review \
-  cursor/plugins/thermos/skills/thermo-nuclear-code-quality-review \
-  openclaw/openclaw/.agents/skills/test-audit \
-  tommy0103/better-readme-skill/skills/better-readme
+  tommy0103/better-readme-skill/skills/better-readme \
+  lencx/skills/skills/keel \
+  anthropics/skills/skills/doc-coauthoring \
+  anthropics/skills/skills/internal-comms \
+  Lakr233/Cookey/skills/website-login
 do
   openskills install "$s" -g -y
 done
 missing=0
-for s in check health hunt learn read think ui write; do
-  test -f ~/.claude/skills/"$s"/SKILL.md || {
-    echo "missing Waza skill: $s" >&2
+for p in waza-check waza-health waza-hunt waza-learn waza-read waza-think waza-ui waza-write; do
+  claude plugin list --json | jq -e --arg id "${p}@waza" \
+    'any(.[]; .id == $id and .scope == "user" and ((.errors // []) | length == 0))' >/dev/null || {
+    echo "missing Waza plugin: ${p}@waza" >&2
     missing=1
   }
 done
 if [ "$missing" = 0 ]; then
-  echo "Waza skills ok; run ccr refresh --strict after 4.8 installs ccr"
+  echo "Waza plugins ok; run ccr refresh --strict after 4.8 installs ccr"
 else
-  echo "install the missing Waza skills, then rerun this check" >&2
+  echo "install the missing Waza plugins, then rerun this check" >&2
 fi
 ```
 
-镜像通过符号链接让 Codex 复用已安装的技能。手动安装时，执行以下命令创建链接。插件升级后若安装路径改变，重新执行命令更新链接。已有同名目录或文件时，先将其移到技能目录外备份。
+镜像通过符号链接让 Codex 复用已安装的技能。手动安装时执行：
 
 ```bash
 (
@@ -406,14 +416,25 @@ fi
   walkthrough=$(claude plugin list --json | jq -er '
     .[] | select(.id == "review-walkthrough@trailofbits" and .scope == "user") | .installPath')
   mkdir -p "$HOME/.agents/skills"
-  for skill in axiomatic-design-audit code-review-page devflow testing-discipline; do
-    ln -sfnT "$HOME/.claude/skills/$skill" "$HOME/.agents/skills/$skill"
+  for s in "$HOME"/.claude/skills/*; do
+    ln -sfnT "$s" "$HOME/.agents/skills/${s##*/}"
   done
   ln -sfnT "$walkthrough/skills/review-walkthrough" "$HOME/.agents/skills/review-walkthrough"
 )
 ```
 
-`ux-writing` 和 `better-readme` 仍安装到 `~/.claude/skills`，但不属于任何配置的默认技能。`tech-doc-style-chinese` 和 `japanese-tech-writing` 由第 3 节的写作插件取代，新镜像不再安装。已有持久化 home 中的旧副本用 `openskills remove tech-doc-style-chinese` 和 `openskills remove japanese-tech-writing` 清理，再运行 `ccr refresh --strict`，避免它们以未分类技能出现在 `ccr doctor` 中。
+已有持久化 home 中若保留了已下线或已转为插件的旧独立技能，用下面命令清理后再运行 `ccr refresh --strict`，避免它们以未分类技能出现在 `ccr doctor` 中：
+
+```bash
+for old in \
+  tech-doc-style-chinese japanese-tech-writing tdd piglet karpathy-guidelines \
+  thermos thermo-nuclear-review thermo-nuclear-code-quality-review test-audit \
+  check health hunt learn read think ui write
+do
+  openskills remove "$old" 2>/dev/null || true
+  [ -L "$HOME/.agents/skills/$old" ] && unlink "$HOME/.agents/skills/$old"
+done
+```
 
 更新全部 openskills 技能：
 
@@ -426,7 +447,6 @@ openskills update
 | 技能 | 依赖 | 安装 |
 |---|---|---|
 | gh-stack | `gh stack` | gh 扩展，见下方命令 |
-| read | readability-lxml、html2text | 共享 uv venv（2.2 节已包含） |
 
 ```bash
 gh extension install github/gh-stack
@@ -522,7 +542,7 @@ claude mcp remove --scope user fff
 
 #### 持久化 home 的注册修复
 
-新镜像的 `/usr/local/share/claude-dev/mcp.json` 默认为空。fff 由 `ccr refresh` 写进 `~/.local/state/cc-router/profiles/*/mcp.json` 和 `runtime/router-mcp.json`，启动会话时通过 `--mcp-config` 加载；插件自带的 MCP 仍随插件加载。持久化 home 中的旧 user-scope fff 不会自动删除，但 `ccr` 会忽略它；按上面的 `claude mcp remove --scope user fff` 清理。
+新镜像的 `/usr/local/share/claude-dev/mcp.json` 默认为空。独立 MCP 服务器（`fff` 写入全部角色与 router，`cloudflare-docs` 写入 `dev`、`frontend`、`librarian`）由 `ccr refresh` 从 [profiles.json](build/profiles/profiles.json) 生成到 `~/.local/state/cc-router/profiles/*/mcp.json` 和 `runtime/router-mcp.json`，启动会话时通过 `--mcp-config` 加载；插件自带的 MCP（`context-mode`、`context7`、`github`、`firecrawl`、`cloudflare`、`telegram`）随插件加载。持久化 home 中的旧 user-scope fff 不会自动删除，但 `ccr` 会忽略它；按上面的 `claude mcp remove --scope user fff` 清理。
 
 `entrypoint.sh` 保留 `--init-mcp` 机制，供以后新增镜像级 MCP 默认项使用；损坏配置不会重置，入口脚本输出警告后仍提供 SSH。
 
@@ -578,9 +598,9 @@ ENTIRE_TELEMETRY_OPTOUT=1 entire enable --agent claude-code --local \
 
 | 脚本 | 职责 | 使用事件 |
 |---|---|---|
-| `block-rm.py` | 各模式拒绝执行 shell `rm`，要求 `trash-put` | 工具执行前 |
-| `protected-branches.py` | 统一检查 push、PR 合并和指定 PR 的会话授权 | 工具执行前、用户提交消息 |
-| `require-tmux.py` | dev server 使用 tmux | 工具执行前 |
+| `block-rm.py` | 各模式拒绝通过 `Bash` 或 `context-mode`（`ctx_execute`/`ctx_batch`）执行 shell `rm`，要求 `trash-put` | 工具执行前 |
+| `protected-branches.py` | 统一检查 `Bash`、`context-mode` 和 GitHub MCP 的 push、PR 合并及指定 PR 的会话授权 | 工具执行前、用户提交消息 |
+| `require-tmux.py` | 要求通过 `Bash` 或 `context-mode` 启动的 dev server 运行在 tmux 中 | 工具执行前 |
 | `post-edit-check.py` | 编辑后文件级诊断 | 写入或编辑后 |
 | `configure-claude.py` | 只配置 Claude Code 的 hook 注册及启停 | 手动执行或镜像启动 |
 
@@ -672,7 +692,7 @@ ccr
 
 路由为每个子会话设任务超时（`easy` 15 分钟、`medium` 30 分钟、`hard` 60 分钟），每 10 分钟检查全部子会话；20 分钟没有新输出或进展时先提醒，再停下并缩小范围重派。两个期限都是软限制，停下前要核对会话 JSONL、ledger 和后台任务输出。进度汇报和提问规则（每 10 分钟汇报、超时判断、卡点重试、8 分钟等待、中文提问格式）统一维护在 [router prompt](build/profiles/prompts/router.md) 的 “Timeouts and drift” 和 “Progress, blockers, and questions” 两节；README 只引用这一处。
 
-`dev`、`rust`、`go`、`python`、`frontend`、`quick` 和 `review` 在完成设计、实现或修复后做消融：逐个移除新增的抽象和设计，只保留当前需求需要的部分。所有配置的交付物都按最终状态自包含地写，不提草稿、版本、评审轮次或被取代的决定。
+`dev`、`rust`、`go`、`python`、`frontend`、`oracle`、`quick` 和 `review` 在完成设计、实现或修复后做消融：逐个移除新增的抽象和设计，只保留当前需求需要的部分。所有配置的交付物都按最终状态自包含地写，不提草稿、版本、评审轮次或被取代的决定。
 
 进入子会话后可以调用 `~/.claude/commands/` 下的命令，例如 `/plan`、`/research`、`/feature`、`/review`、`/security-check`。路由保留命令可见，但 prompt 要求实现类命令分发给对应配置；只有只读的 `/plan`、`/research` 可按用户明确要求原地执行。命令来源见 [build/profiles/commands](build/profiles/commands)。
 
@@ -727,15 +747,15 @@ claude auth login
 
 | 插件 | 操作 |
 |---|---|
-| commit-commands、coderabbit autofix、superpowers 诊断、github MCP、gh-cli | `gh auth login` |
+| commit-commands、coderabbit autofix、github MCP、gh-cli | `gh auth login` |
 | coderabbit | `coderabbit auth login`（EU 区加 `--region eu`） |
 | firecrawl | `firecrawl login --browser`，或 `firecrawl login --api-key fc-...`，或设置 `FIRECRAWL_API_KEY` |
-| linear、cloudflare MCP | 在 claude 中执行 `/mcp`，选中后在浏览器授权 |
+| cloudflare MCP | 在 claude 中执行 `/mcp`，选中后在浏览器授权 |
 | telegram | 在 claude 中执行 `/telegram:configure <bot token>`，然后用 `claude --channels plugin:telegram@claude-plugins-official` 启动 |
 | nowledge-mem | 本机运行 Mem 时不用配置；连接远程服务器见下 |
 | cloudflare wrangler（可选） | `wrangler login`；没有浏览器时设置 `CLOUDFLARE_API_TOKEN`，turnstile 还需要 `CLOUDFLARE_ACCOUNT_ID` |
 | Cloudflare cf CLI | `cf auth login`；SSH 或容器中用 `cf auth login --no-browser`，按提示在本机浏览器完成设备授权；自动化可设置 `CLOUDFLARE_API_TOKEN` |
-| remember、security-guidance | 沿用 claude 本身的登录，不用单独配置 |
+| remember、context-mode | 沿用 claude 本身的登录或纯本地运行，不用单独配置 |
 
 ```bash
 gh auth login
@@ -768,10 +788,7 @@ done
 # 共享 venv 已激活：python、python3.13、pyright-langserver 都应来自 ~/.local/share/claude-plugins-venv/bin
 echo "VIRTUAL_ENV=$VIRTUAL_ENV"
 command -v python python3.13 pyright-langserver
-python -c 'import claude_agent_sdk, yaml; print("claude_agent_sdk + pyyaml ok")'
-# security-guidance 自己的检查：(0, '', '') 表示直接用当前 python，(1, '', '') 表示走软链接回退
-(cd ~/.claude/plugins/cache/claude-plugins-official/security-guidance/*/hooks && \
-  python3.13 -c 'import ensure_agent_sdk as e; print(e.main())')
+python -c 'import yaml; print("pyyaml ok")'
 ls -l "$(mise where npm:typescript-language-server)/node_modules/typescript"   # 指向 typescript 6
 rustc --print sysroot | xargs -I{} test -d {}/lib/rustlib/src/rust/library && echo "rust-src ok"
 [ -n "$GITHUB_PERSONAL_ACCESS_TOKEN" ] && echo "github token ok" || echo "github token EMPTY"
@@ -784,27 +801,32 @@ cf auth whoami              # 登录后核对身份
 nmem status
 openskills list
 "$HOME/.local/bin/fff-mcp" --version
-jq '.mcpServers' ~/.local/state/cc-router/profiles/dev/mcp.json
+jq '.mcpServers | keys' ~/.local/state/cc-router/profiles/dev/mcp.json
+jq '.mcpServers | keys' ~/.local/state/cc-router/profiles/librarian/mcp.json
 ccr profiles
 ccr doctor --strict
 test -r ~/.claude/skills/searching-with-fff/SKILL.md
 test -r ~/.agents/skills/searching-with-fff/SKILL.md
+test -r ~/.claude/skills/i-see-n/SKILL.md
 test -r ~/.claude/skills/how-to-read-code/SKILL.md
 test -s ~/.claude/CLAUDE.md
 test ~/.local/state/cc-router/claude/CLAUDE.md -ef ~/.claude/CLAUDE.md
 test ~/.codex/AGENTS.md -ef ~/.claude/CLAUDE.md
 test ~/.agents/AGENTS.md -ef ~/.claude/CLAUDE.md
-jq -e '.skillOverrides["code-review-page"] == "on" and .enabledPlugins["review-walkthrough@trailofbits"]' \
+jq -e '.skillOverrides["code-review-page"] == "on" and .skillOverrides["i-see-n"] == "on" and .enabledPlugins["review-walkthrough@trailofbits"] and .enabledPlugins["feature-dev@claude-plugins-official"] and .enabledPlugins["context-mode@context-mode"]' \
   ~/.local/state/cc-router/profiles/review/settings.json
+jq -e '.enabledPlugins["context-mode@context-mode"] == true' \
+  ~/.local/state/cc-router/runtime/router-settings.json
+node -e 'import("node:sqlite")' && echo "node:sqlite ok"
 gh stack --help | head -1
 ```
 
 启动路由 `ccr` 后：
 
 ```text
-/mcp                  # fff + nmem/remember/ops/session-driver 的插件 MCP
-/hooks                # 路由 hint + remember/nmem 的记忆 hooks
-/plugin               # 只启用 nmem/remember/ops/session-driver
+/mcp                  # fff + context-mode + nmem/remember/cloudflare/telegram 的插件 MCP
+/hooks                # 路由 hint + 安全 PreToolUse hooks + context-mode/remember/nmem 的 hooks
+/plugin               # 只启用 context-mode/nmem/remember/cloudflare/telegram
 /skills               # searching-with-fff + 上述插件的技能
 ```
 

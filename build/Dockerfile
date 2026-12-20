@@ -208,7 +208,7 @@ RUN playwright-core install --no-shell chromium
 
 
 # Python dependencies: shared plugin venv and the parser for system-Python hooks.
-# Python 3.13 because security-guidance only probes python3.13 through python3.10.
+# Python 3.13 matches the base image /usr/bin/python3.13.
 # The [env] entry in config.toml points mise at the plugin venv.
 FROM mise AS venv
 ENV CLAUDE_PLUGINS_VENV="${HOME}/.local/share/claude-plugins-venv"
@@ -219,15 +219,10 @@ set -euo pipefail
 export UV_LINK_MODE=copy
 uv venv --python /usr/bin/python3.13 "${CLAUDE_PLUGINS_VENV}"
 uv pip install --python "${CLAUDE_PLUGINS_VENV}/bin/python" \
-    claude-agent-sdk pyyaml pyright readability-lxml html2text
+    pyyaml pyright readability-lxml html2text
 # Hooks use the image Python outside the persisted home.
 uv pip install --python /usr/bin/python3.13 --target /tmp/runtime-python-deps bashlex==0.18
 chmod -R a+rX /tmp/runtime-python-deps
-# claude-agent-sdk bundles its own claude (~230M); point it at the one from the claude stage.
-ln -sfn "${HOME}/.local/share/mise/installs/claude-code/latest/claude" \
-    "${CLAUDE_PLUGINS_VENV}/lib/python3.13/site-packages/claude_agent_sdk/_bundled/claude"
-mkdir -p "${HOME}/.claude/security"
-ln -sfn "${CLAUDE_PLUGINS_VENV}" "${HOME}/.claude/security/agent-sdk-venv"
 EOF
 
 
@@ -249,48 +244,58 @@ mise install claude-code
 export PATH="$(mise bin-paths | paste -sd:):${PATH}"
 
 claude plugin marketplace add anthropics/claude-plugins-official
+claude plugin marketplace add anthropics/skills
 claude plugin marketplace add https://github.com/nowledge-co/community.git
 claude plugin marketplace add pydantic/skills
 claude plugin marketplace add JetBrains/go-modern-guidelines
-claude plugin marketplace add obra/superpowers-marketplace
 claude plugin marketplace add typesafe-ai/skills
 claude plugin marketplace add entireio/skills
 claude plugin marketplace add trailofbits/skills
 claude plugin marketplace add IceCodeNew/the-elements-of-style
+claude plugin marketplace add mksglu/context-mode
+claude plugin marketplace add tw93/Waza
+claude plugin marketplace add tw93/kami
+claude plugin marketplace add slidevjs/slidev
 
 for p in \
     claude-code-setup claude-md-management claude-security cloudflare \
-    code-simplifier coderabbit commit-commands context7 firecrawl github gopls-lsp \
-    hookify linear modern-web-guidance pyright-lsp redis-development remember \
-    rust-analyzer-lsp security-guidance skill-creator superpowers telegram \
-    typescript-lsp
+    coderabbit commit-commands context7 feature-dev firecrawl \
+    github gopls-lsp modern-web-guidance playground pyright-lsp \
+    redis-development remember rust-analyzer-lsp \
+    skill-creator telegram typescript-lsp
 do
     claude plugin install "$p@claude-plugins-official" --scope user
 done
 claude plugin install nowledge-mem@nowledge-community --scope user
 claude plugin install pydantic@pydantic-skills --scope user
 claude plugin install modern-go-guidelines@goland-claude-marketplace --scope user
-claude plugin install claude-session-driver@superpowers-marketplace --scope user
 claude plugin install typesafe@typesafe-ai --scope user
-
 claude plugin install entire@entire-skills --scope user
+claude plugin install context-mode@context-mode --scope user
+claude plugin install document-skills@anthropic-agent-skills --scope user
+claude plugin install kami@kami --scope user
+claude plugin install slidev@slidev-plugins --scope user
+
+for p in waza-check waza-health waza-hunt waza-learn waza-read waza-think waza-ui waza-write; do
+    claude plugin install "$p@waza" --scope user
+done
 
 for p in \
     agentic-actions-auditor audit-context-building differential-review fp-check gh-cli \
-    insecure-defaults modern-python regression-hunt review-walkthrough rust-review \
-    sharp-edges static-analysis supply-chain-risk-auditor variant-analysis vulnerability-triage-brocards
+    modern-python review-walkthrough rust-review \
+    sharp-edges static-analysis supply-chain-risk-auditor variant-analysis
 do
     claude plugin install "$p@trailofbits" --scope user
 done
 
-# Writing skills are installed once and enabled per ccr profile. Keep all five
+# Writing skills are installed once and enabled per ccr profile. Keep all four
 # disabled for plain claude; ccr profiles enable only their role's combination.
-for p in writing-tech writing-personal writing-en writing-ja writing-zh; do
+for p in writing-tech writing-en writing-ja writing-zh; do
     claude plugin install "$p@elements-of-style" --scope user
     claude plugin disable "$p@elements-of-style" --scope user
 done
 
-# These are installed but originally disabled for plain claude; profiles decide.
+# These stay disabled for plain claude; profiles or ad-hoc opt-in decide.
 for p in redis-development modern-web-guidance; do
     claude plugin disable "$p@claude-plugins-official" --scope user
 done
@@ -301,24 +306,23 @@ for s in \
     IceCodeNew/skills/axiomatic-design-audit \
     IceCodeNew/skills/code-review-page \
     IceCodeNew/skills/devflow \
+    IceCodeNew/skills/i-see-n \
+    IceCodeNew/skills/team-onboarding \
     IceCodeNew/skills/testing-discipline \
     lichuang/how-to-read-code \
-    tw93/Waza \
-    forrestchang/andrej-karpathy-skills/skills/karpathy-guidelines \
-    PsiACE/skills/skills/fast-rust \
-    PsiACE/skills/skills/friendly-python \
-    PsiACE/skills/skills/modular-go \
-    PsiACE/skills/skills/piglet \
+    IceCodeNew/psiace-skills/skills/fast-rust \
+    IceCodeNew/psiace-skills/skills/friendly-python \
+    IceCodeNew/psiace-skills/skills/modular-go \
     github/gh-stack/skills/gh-stack \
     Yevanchen/reclaim-code-entropy/skills/reclaim-code-entropy \
     scarletkc/agents/skills/scoped-change \
     scarletkc/agents/skills/ux-writing \
     scarletkc/agents/skills/worktree-pr \
-    cursor/plugins/thermos/skills/thermos \
-    cursor/plugins/thermos/skills/thermo-nuclear-review \
-    cursor/plugins/thermos/skills/thermo-nuclear-code-quality-review \
-    openclaw/openclaw/.agents/skills/test-audit \
-    tommy0103/better-readme-skill/skills/better-readme
+    tommy0103/better-readme-skill/skills/better-readme \
+    lencx/skills/skills/keel \
+    anthropics/skills/skills/doc-coauthoring \
+    anthropics/skills/skills/internal-comms \
+    Lakr233/Cookey/skills/website-login
 do
     openskills install "$s" -g -y
 done
@@ -491,8 +495,8 @@ COPY --link --chmod=755 build/entrypoint.sh /
 # startup, so a persisted home can pick up new plugins and skills.
 COPY --link build/profiles/ /opt/cc-router/
 COPY --link --chmod=755 build/ccr/ccr.py /usr/local/bin/ccr
-# No user-scope MCP defaults: fff is loaded by the dev/rust/review profiles through
-# --mcp-config, so the router and unrelated sessions do not inherit it.
+# No user-scope MCP defaults: standalone MCP servers (fff, cloudflare-docs)
+# are loaded per profile through --mcp-config, so unrelated sessions do not inherit them.
 COPY --link <<'MCP' /usr/local/share/claude-dev/mcp.json
 {"mcpServers":{}}
 MCP
@@ -533,21 +537,40 @@ RUN <<EOF
 set -euo pipefail
 claude --version
 plugins=$(claude plugin list --json)
-for p in security-guidance claude-security; do
+for p in claude-security coderabbit feature-dev; do
     jq -e --arg id "$p@claude-plugins-official" \
+        'any(.[]; .id == $id and .scope == "user" and .enabled and ((.errors // []) | length == 0))' \
+        <<< "$plugins" >/dev/null
+done
+for p in redis-development modern-web-guidance; do
+    jq -e --arg id "$p@claude-plugins-official" \
+        'any(.[]; .id == $id and .scope == "user" and (.enabled | not) and ((.errors // []) | length == 0))' \
+        <<< "$plugins" >/dev/null
+done
+for p in \
+    context-mode@context-mode \
+    playground@claude-plugins-official \
+    typesafe@typesafe-ai \
+    document-skills@anthropic-agent-skills \
+    kami@kami \
+    slidev@slidev-plugins \
+    waza-check@waza waza-health@waza waza-hunt@waza waza-learn@waza \
+    waza-read@waza waza-think@waza waza-ui@waza waza-write@waza
+do
+    jq -e --arg id "$p" \
         'any(.[]; .id == $id and .scope == "user" and .enabled and ((.errors // []) | length == 0))' \
         <<< "$plugins" >/dev/null
 done
 for p in \
     agentic-actions-auditor audit-context-building differential-review fp-check gh-cli \
-    insecure-defaults modern-python regression-hunt review-walkthrough rust-review \
-    sharp-edges static-analysis supply-chain-risk-auditor variant-analysis vulnerability-triage-brocards
+    modern-python review-walkthrough rust-review \
+    sharp-edges static-analysis supply-chain-risk-auditor variant-analysis
 do
     jq -e --arg id "$p@trailofbits" \
         'any(.[]; .id == $id and .scope == "user" and .enabled and ((.errors // []) | length == 0))' \
         <<< "$plugins" >/dev/null
 done
-for p in writing-tech writing-personal writing-en writing-ja writing-zh; do
+for p in writing-tech writing-en writing-ja writing-zh; do
     jq -e --arg id "$p@elements-of-style" \
         'any(.[]; .id == $id and .scope == "user" and (.enabled | not) and ((.errors // []) | length == 0))' \
         <<< "$plugins" >/dev/null
@@ -567,12 +590,20 @@ jq -e '.permissions | has("ask") | not' "${HOME}/.local/state/cc-router/profiles
 jq -e '.enabledPlugins["fp-check@trailofbits"] == true' "${HOME}/.local/state/cc-router/profiles/review/settings.json"
 jq -e '.enabledPlugins["fp-check@trailofbits"] == false' "${HOME}/.local/state/cc-router/profiles/dev/settings.json"
 jq -e '.enabledPlugins["fp-check@trailofbits"] == false' "${HOME}/.local/state/cc-router/profiles/rust/settings.json"
-jq -e '.enabledPlugins["writing-tech@elements-of-style"] == true and .enabledPlugins["writing-zh@elements-of-style"] == true and .enabledPlugins["writing-en@elements-of-style"] == true and .enabledPlugins["writing-personal@elements-of-style"] == false and .enabledPlugins["writing-ja@elements-of-style"] == false' "${HOME}/.local/state/cc-router/profiles/dev/settings.json"
-jq -e '.enabledPlugins["writing-tech@elements-of-style"] == false and .enabledPlugins["hookify@claude-plugins-official"] == false' "${HOME}/.local/state/cc-router/profiles/quick/settings.json"
-jq -e '.enabledPlugins["writing-personal@elements-of-style"] == true and .enabledPlugins["writing-ja@elements-of-style"] == true' "${HOME}/.local/state/cc-router/profiles/librarian/settings.json"
-jq -e '.enabledPlugins["writing-tech@elements-of-style"] == false and .enabledPlugins["writing-personal@elements-of-style"] == false' "${HOME}/.local/state/cc-router/runtime/router-settings.json"
-jq -e '.skillOverrides["ux-writing"] == "off" and .skillOverrides["better-readme"] == "off"' "${HOME}/.local/state/cc-router/profiles/librarian/settings.json"
-jq -e '.enabledPlugins["nowledge-mem@nowledge-community"] == true and .enabledPlugins["cloudflare@claude-plugins-official"] == true and .enabledPlugins["linear@claude-plugins-official"] == true and .enabledPlugins["telegram@claude-plugins-official"] == true and .enabledPlugins["fp-check@trailofbits"] == false' "${HOME}/.local/state/cc-router/runtime/router-settings.json"
+jq -e '.enabledPlugins["feature-dev@claude-plugins-official"] == true' "${HOME}/.local/state/cc-router/profiles/dev/settings.json"
+jq -e '.enabledPlugins["feature-dev@claude-plugins-official"] == true' "${HOME}/.local/state/cc-router/profiles/oracle/settings.json"
+jq -e '.enabledPlugins["feature-dev@claude-plugins-official"] == true' "${HOME}/.local/state/cc-router/profiles/review/settings.json"
+jq -e '.enabledPlugins["feature-dev@claude-plugins-official"] == false' "${HOME}/.local/state/cc-router/runtime/router-settings.json"
+jq -e '.enabledPlugins["writing-tech@elements-of-style"] == true and .enabledPlugins["writing-zh@elements-of-style"] == true and .enabledPlugins["writing-en@elements-of-style"] == true and .enabledPlugins["writing-ja@elements-of-style"] == false and .enabledPlugins["context-mode@context-mode"] == true' "${HOME}/.local/state/cc-router/profiles/dev/settings.json"
+jq -e '.enabledPlugins["writing-tech@elements-of-style"] == false and .enabledPlugins["context-mode@context-mode"] == false' "${HOME}/.local/state/cc-router/profiles/quick/settings.json"
+jq -e '.enabledPlugins["writing-ja@elements-of-style"] == true and .enabledPlugins["context-mode@context-mode"] == true' "${HOME}/.local/state/cc-router/profiles/librarian/settings.json"
+jq -e '.enabledPlugins["writing-tech@elements-of-style"] == false' "${HOME}/.local/state/cc-router/runtime/router-settings.json"
+jq -e '.skillOverrides["ux-writing"] == "on" and .skillOverrides["better-readme"] == "on" and .skillOverrides["i-see-n"] == "on"' "${HOME}/.local/state/cc-router/profiles/librarian/settings.json"
+jq -e '.skillOverrides["i-see-n"] == "on"' "${HOME}/.local/state/cc-router/profiles/dev/settings.json"
+jq -e '.skillOverrides["i-see-n"] == "on"' "${HOME}/.local/state/cc-router/profiles/review/settings.json"
+jq -e '.mcpServers | has("fff") and has("cloudflare-docs") and (has("sosumi") | not)' "${HOME}/.local/state/cc-router/profiles/librarian/mcp.json"
+jq -e '.mcpServers | has("fff") and has("cloudflare-docs")' "${HOME}/.local/state/cc-router/profiles/dev/mcp.json"
+jq -e '.enabledPlugins["nowledge-mem@nowledge-community"] == true and .enabledPlugins["cloudflare@claude-plugins-official"] == true and .enabledPlugins["telegram@claude-plugins-official"] == true and .enabledPlugins["context-mode@context-mode"] == true and .enabledPlugins["fp-check@trailofbits"] == false' "${HOME}/.local/state/cc-router/runtime/router-settings.json"
 jq -e '.enabledPlugins["rust-review@trailofbits"] == true' "${HOME}/.local/state/cc-router/profiles/review/settings.json"
 jq -e '.enabledPlugins["rust-review@trailofbits"] == false' "${HOME}/.local/state/cc-router/profiles/rust/settings.json"
 test -r "${HOME}/.claude/agents/ccr-router.md"
@@ -581,11 +612,24 @@ test "${HOME}/.local/state/cc-router/claude/CLAUDE.md" -ef "${HOME}/.claude/CLAU
 test "${HOME}/.agents/AGENTS.md" -ef "${HOME}/.claude/CLAUDE.md"
 test "${HOME}/.codex/AGENTS.md" -ef "${HOME}/.claude/CLAUDE.md"
 test ! -e "${HOME}/.claude/skills/tdd"
-for skill in axiomatic-design-audit code-review-page devflow testing-discipline; do
+test ! -e "${HOME}/.claude/skills/piglet"
+for skill in axiomatic-design-audit code-review-page devflow i-see-n team-onboarding testing-discipline; do
     dir="${HOME}/.claude/skills/$skill"
     test -s "$dir/SKILL.md"
     jq -e --arg skill "$skill" '.repoUrl == "https://github.com/IceCodeNew/skills" and .subpath == $skill' \
         "$dir/.openskills.json" >/dev/null
+    test "${HOME}/.agents/skills/$skill" -ef "$dir"
+done
+for skill in fast-rust friendly-python modular-go; do
+    dir="${HOME}/.claude/skills/$skill"
+    test -s "$dir/SKILL.md"
+    jq -e --arg skill "skills/$skill" '.repoUrl == "https://github.com/IceCodeNew/psiace-skills" and .subpath == $skill' \
+        "$dir/.openskills.json" >/dev/null
+    test "${HOME}/.agents/skills/$skill" -ef "$dir"
+done
+for skill in keel doc-coauthoring internal-comms website-login; do
+    dir="${HOME}/.claude/skills/$skill"
+    test -s "$dir/SKILL.md"
     test "${HOME}/.agents/skills/$skill" -ef "$dir"
 done
 test -r "${HOME}/.claude/skills/devflow/scripts/devflow.py"
@@ -612,20 +656,22 @@ test "$(readlink "${HOME}/.agents/skills/better-readme")" = "${HOME}/.claude/ski
 test -z "$(mise ls 2>&1 >/dev/null)"
 # COPY --link into a path below /home/nonroot would leave root-owned directories behind
 test -z "$(find "${HOME}" -xdev ! -user nonroot -print -quit)"
-# the SDKs' bundled claude must stay symlinks to the one installed by the claude stage
+# the SDK's bundled claude (paseo) must stay a symlink to the one installed by the claude stage
 bundled=$(find "${HOME}/.local/share" -name claude -path '*claude[-_]agent[-_]sdk*')
-test "$(wc -l <<< "${bundled}")" -eq 2
+test "$(wc -l <<< "${bundled}")" -eq 1
 for c in ${bundled}; do
     test -L "${c}"
     "${c}" --version
 done
 codex --version
 cf --version
+coderabbit --version >/dev/null
 paseo --version
+node -e 'import("node:sqlite")'
 vim --version >/dev/null
 bwrap --version
 yq --version
-bash -lc 'python -c "import claude_agent_sdk, yaml" && claude plugin list && ls ~/.agents/skills'
+bash -lc 'python -c "import yaml" && claude plugin list && ls ~/.agents/skills'
 EOF
 
 
