@@ -300,6 +300,7 @@ for s in \
     IceCodeNew/skills/axiomatic-design-audit \
     IceCodeNew/skills/code-review-page \
     IceCodeNew/skills/devflow \
+    IceCodeNew/skills/doc-coauthoring \
     IceCodeNew/skills/i-see-n \
     IceCodeNew/skills/testing-discipline \
     lichuang/how-to-read-code \
@@ -597,9 +598,8 @@ test "${HOME}/.codex/AGENTS.md" -ef "${HOME}/.claude/CLAUDE.md"
 test ! -e "${HOME}/.claude/skills/tdd"
 test ! -e "${HOME}/.claude/skills/piglet"
 test ! -e "${HOME}/.claude/skills/team-onboarding"
-test ! -e "${HOME}/.claude/skills/doc-coauthoring"
 test ! -e "${HOME}/.claude/skills/internal-comms"
-for skill in axiomatic-design-audit code-review-page devflow i-see-n testing-discipline; do
+for skill in axiomatic-design-audit code-review-page devflow doc-coauthoring i-see-n testing-discipline; do
     dir="${HOME}/.claude/skills/$skill"
     test -s "$dir/SKILL.md"
     jq -e --arg skill "$skill" '.repoUrl == "https://github.com/IceCodeNew/skills" and .subpath == $skill' \

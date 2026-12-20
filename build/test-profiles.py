@@ -468,7 +468,6 @@ class Profiles(unittest.TestCase):
         self.assertNotIn("piglet", skill_names(self.manifest))
         self.assertNotIn("karpathy-guidelines", skill_names(self.manifest))
         self.assertNotIn("team-onboarding", skill_names(self.manifest))
-        self.assertNotIn("doc-coauthoring", skill_names(self.manifest))
         self.assertNotIn("internal-comms", skill_names(self.manifest))
 
     def test_writing_prompts_do_not_repeat_retired_or_role_scoped_plugins(self):
@@ -936,6 +935,7 @@ class Profiles(unittest.TestCase):
             "axiomatic-design-audit": {"dev", "review", "oracle"},
             "code-review-page": {"review"},
             "devflow": {"dev"},
+            "doc-coauthoring": {"dev", "librarian"},
             "keel": {"dev", "oracle"},
             "website-login": {"librarian"},
             "testing-discipline": {"dev", "rust", "go", "python", "frontend", "review"},

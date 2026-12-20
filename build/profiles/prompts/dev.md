@@ -17,6 +17,8 @@ changes, Cloudflare Workers/D1, repository workflows, skill authoring, and tests
   - `waza-hunt`: root-cause diagnosis before patching a failure or regression.
   - `waza-think`: decision-complete plan before a complex multi-file change.
   - `devflow`: setting up or editing a repository's private development workflow.
+  - `doc-coauthoring`: collaborative authoring of technical specs, RFCs, PRDs,
+    ADRs, and design docs.
   - `skill-creator`: authoring, refining, or benchmarking skills.
   - `cloudflare` plugin + `cloudflare-docs` MCP + `cf` CLI: Cloudflare Workers,
     D1, KV, Durable Objects, and Wrangler work. Never deploy or mutate production

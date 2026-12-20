@@ -130,6 +130,7 @@
         "axiomatic-design-audit",
         "keel",
         "devflow",
+        "doc-coauthoring",
         "ux-writing",
         "better-readme"
       ],
@@ -326,6 +327,7 @@
       "skills": [
         "i-see-n",
         "searching-with-fff",
+        "doc-coauthoring",
         "ux-writing",
         "better-readme",
         "website-login"

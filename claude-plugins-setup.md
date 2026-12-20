@@ -337,6 +337,7 @@ Cloudflare CLI 与技能分开安装。Cloudflare 在 [cloudflare/skills](https:
 | `axiomatic-design-audit` | IceCodeNew/skills/axiomatic-design-audit | dev / review / oracle |
 | `code-review-page` | IceCodeNew/skills/code-review-page | review |
 | `devflow` | IceCodeNew/skills/devflow | dev |
+| `doc-coauthoring` | IceCodeNew/skills/doc-coauthoring | dev / librarian |
 | `fast-rust`、`modular-go`、`friendly-python` | IceCodeNew/psiace-skills | 对应语言角色与 review（`piglet` 已合入 `friendly-python`） |
 | `how-to-read-code` | lichuang/how-to-read-code | dev / rust / go / python / frontend / review |
 | `reclaim-code-entropy` | Yevanchen/reclaim-code-entropy | dev / rust / go / python / frontend（apply）；review（audit） |
@@ -345,7 +346,7 @@ Cloudflare CLI 与技能分开安装。Cloudflare 在 [cloudflare/skills](https:
 | `keel` | lencx/skills/skills/keel | dev / oracle |
 | `website-login` | Lakr233/Cookey/skills/website-login | librarian |
 
-旧技能 `tdd`、`piglet`、`karpathy-guidelines`、`team-onboarding`、`doc-coauthoring`、`internal-comms`、`thermos`、`thermo-nuclear-review`、`thermo-nuclear-code-quality-review`、`test-audit` 已下线。Waza 的 8 个技能已改由第 3 节的 `@waza` 插件按角色提供；如果持久化主目录保留了旧独立技能目录，执行 `openskills remove` 清理后再运行 `ccr refresh --strict`。
+旧技能 `tdd`、`piglet`、`karpathy-guidelines`、`team-onboarding`、`internal-comms`、`thermos`、`thermo-nuclear-review`、`thermo-nuclear-code-quality-review`、`test-audit` 已下线。Waza 的 8 个技能已改由第 3 节的 `@waza` 插件按角色提供；如果持久化主目录保留了旧独立技能目录，执行 `openskills remove` 清理后再运行 `ccr refresh --strict`。
 
 ### 4.2 ripwire 技能（官方 skills/install.sh）
 
@@ -371,6 +372,7 @@ for s in \
   IceCodeNew/skills/axiomatic-design-audit \
   IceCodeNew/skills/code-review-page \
   IceCodeNew/skills/devflow \
+  IceCodeNew/skills/doc-coauthoring \
   IceCodeNew/skills/i-see-n \
   IceCodeNew/skills/testing-discipline \
   lichuang/how-to-read-code \
@@ -423,7 +425,7 @@ fi
 ```bash
 for old in \
   tech-doc-style-chinese japanese-tech-writing tdd piglet karpathy-guidelines \
-  team-onboarding doc-coauthoring internal-comms \
+  team-onboarding internal-comms \
   thermos thermo-nuclear-review thermo-nuclear-code-quality-review \
   test-audit check health hunt learn read think ui write
 do

@@ -30,6 +30,7 @@ briefs or finished documents.
 - When writing documents or artifacts, invoke `i-see-n` in development mode
   (`fast` suite only) and pick the matching tool:
   - Office files: `document-skills` (`docx`, `pdf`, `pptx`, `xlsx`).
+  - Technical specs, RFCs, PRDs, ADRs, and proposals: `doc-coauthoring`.
   - READMEs and UI/CLI user docs: `better-readme`, `ux-writing`, `waza-write`.
   - Typeset documents/decks and interactive explorers: `kami`, `slidev`,
     `playground`.
