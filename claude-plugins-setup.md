@@ -337,17 +337,15 @@ Cloudflare CLI 与技能分开安装。Cloudflare 在 [cloudflare/skills](https:
 | `axiomatic-design-audit` | IceCodeNew/skills/axiomatic-design-audit | dev / review / oracle |
 | `code-review-page` | IceCodeNew/skills/code-review-page | review |
 | `devflow` | IceCodeNew/skills/devflow | dev |
-| `team-onboarding` | IceCodeNew/skills/team-onboarding | dev / librarian |
 | `fast-rust`、`modular-go`、`friendly-python` | IceCodeNew/psiace-skills | 对应语言角色与 review（`piglet` 已合入 `friendly-python`） |
 | `how-to-read-code` | lichuang/how-to-read-code | dev / rust / go / python / frontend / review |
 | `reclaim-code-entropy` | Yevanchen/reclaim-code-entropy | dev / rust / go / python / frontend（apply）；review（audit） |
 | `scoped-change`、`worktree-pr`、`gh-stack` | scarletkc/agents、github/gh-stack | dev / rust / go / python / frontend（`gh-stack` 含 review） |
 | `ux-writing`、`better-readme` | scarletkc/agents、tommy0103/better-readme-skill | dev / review / librarian（`ux-writing` 含 frontend） |
 | `keel` | lencx/skills/skills/keel | dev / oracle |
-| `doc-coauthoring`、`internal-comms` | anthropics/skills | librarian |
 | `website-login` | Lakr233/Cookey/skills/website-login | librarian |
 
-旧技能 `tdd`、`piglet`、`karpathy-guidelines`、`thermos`、`thermo-nuclear-review`、`thermo-nuclear-code-quality-review`、`test-audit` 已下线。Waza 的 8 个技能已改由第 3 节的 `@waza` 插件按角色提供；如果持久化主目录保留了旧独立技能目录，执行 `openskills remove` 清理后再运行 `ccr refresh --strict`。
+旧技能 `tdd`、`piglet`、`karpathy-guidelines`、`team-onboarding`、`doc-coauthoring`、`internal-comms`、`thermos`、`thermo-nuclear-review`、`thermo-nuclear-code-quality-review`、`test-audit` 已下线。Waza 的 8 个技能已改由第 3 节的 `@waza` 插件按角色提供；如果持久化主目录保留了旧独立技能目录，执行 `openskills remove` 清理后再运行 `ccr refresh --strict`。
 
 ### 4.2 ripwire 技能（官方 skills/install.sh）
 
@@ -374,7 +372,6 @@ for s in \
   IceCodeNew/skills/code-review-page \
   IceCodeNew/skills/devflow \
   IceCodeNew/skills/i-see-n \
-  IceCodeNew/skills/team-onboarding \
   IceCodeNew/skills/testing-discipline \
   lichuang/how-to-read-code \
   IceCodeNew/psiace-skills/skills/fast-rust \
@@ -387,8 +384,6 @@ for s in \
   scarletkc/agents/skills/worktree-pr \
   tommy0103/better-readme-skill/skills/better-readme \
   lencx/skills/skills/keel \
-  anthropics/skills/skills/doc-coauthoring \
-  anthropics/skills/skills/internal-comms \
   Lakr233/Cookey/skills/website-login
 do
   openskills install "$s" -g -y
@@ -428,8 +423,9 @@ fi
 ```bash
 for old in \
   tech-doc-style-chinese japanese-tech-writing tdd piglet karpathy-guidelines \
-  thermos thermo-nuclear-review thermo-nuclear-code-quality-review test-audit \
-  check health hunt learn read think ui write
+  team-onboarding doc-coauthoring internal-comms \
+  thermos thermo-nuclear-review thermo-nuclear-code-quality-review \
+  test-audit check health hunt learn read think ui write
 do
   openskills remove "$old" 2>/dev/null || true
   [ -L "$HOME/.agents/skills/$old" ] && unlink "$HOME/.agents/skills/$old"

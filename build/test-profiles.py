@@ -467,6 +467,9 @@ class Profiles(unittest.TestCase):
         self.assertNotIn("japanese-tech-writing", skill_names(self.manifest))
         self.assertNotIn("piglet", skill_names(self.manifest))
         self.assertNotIn("karpathy-guidelines", skill_names(self.manifest))
+        self.assertNotIn("team-onboarding", skill_names(self.manifest))
+        self.assertNotIn("doc-coauthoring", skill_names(self.manifest))
+        self.assertNotIn("internal-comms", skill_names(self.manifest))
 
     def test_writing_prompts_do_not_repeat_retired_or_role_scoped_plugins(self):
         for name in self.manifest["profiles"]:
@@ -934,9 +937,6 @@ class Profiles(unittest.TestCase):
             "code-review-page": {"review"},
             "devflow": {"dev"},
             "keel": {"dev", "oracle"},
-            "team-onboarding": {"dev", "librarian"},
-            "doc-coauthoring": {"librarian"},
-            "internal-comms": {"librarian"},
             "website-login": {"librarian"},
             "testing-discipline": {"dev", "rust", "go", "python", "frontend", "review"},
         }

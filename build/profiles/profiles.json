@@ -130,7 +130,6 @@
         "axiomatic-design-audit",
         "keel",
         "devflow",
-        "team-onboarding",
         "ux-writing",
         "better-readme"
       ],
@@ -303,7 +302,7 @@
       ]
     },
     "librarian": {
-      "description": "Librarian: read-only remote-code and docs research across GitHub, Cloudflare docs, dependencies, and the web; documents, slides, onboarding guides, and playgrounds when asked.",
+      "description": "Librarian: read-only remote-code and docs research across GitHub, Cloudflare docs, dependencies, and the web; documents, slides, and playgrounds when asked.",
       "prompt": "prompts/librarian.md",
       "tier": "easy",
       "effort": "high",
@@ -327,9 +326,6 @@
       "skills": [
         "i-see-n",
         "searching-with-fff",
-        "doc-coauthoring",
-        "internal-comms",
-        "team-onboarding",
         "ux-writing",
         "better-readme",
         "website-login"
@@ -365,7 +361,6 @@
         "slidev",
         "slides",
         "kami",
-        "onboarding",
         "playground",
         "研究",
         "查资料",
@@ -380,8 +375,7 @@
         "依赖源码",
         "开源示例",
         "排版",
-        "幻灯片",
-        "入职指南"
+        "幻灯片"
       ]
     },
     "go": {
