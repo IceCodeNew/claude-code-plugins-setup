@@ -6,7 +6,7 @@
 # Stages that install "latest" versions (toolchains, cli, npm-tools, venv,
 # agent-config) rebuild only when their own instructions or the mise stage change.
 
-FROM icecodexi/python:debian-nonroot@sha256:083d6b22c4ad0f0c5e78484bad1b92fbcd110eeaca59a2697a48db3b1de86269 AS secure-mirrors
+FROM icecodexi/python:debian-nonroot@sha256:be8d25a5c42953059dc0f8d8e46b5a59493f5e28c516415412c3f2b311d64c38 AS secure-mirrors
 COPY --link <<npm <<pip <<uv /
 
 registry=https://npm.flatt.tech/
@@ -36,7 +36,7 @@ RUN mkdir -p \
 FROM ghcr.io/astral-sh/uv:0.12.19@sha256:04d046b13e60d6bcec73cbc5e1cad25d680dea90c8573340950a0ac2d1aef424 AS uv-bin
 
 
-FROM icecodexi/python:debian-nonroot@sha256:083d6b22c4ad0f0c5e78484bad1b92fbcd110eeaca59a2697a48db3b1de86269 AS mise
+FROM icecodexi/python:debian-nonroot@sha256:be8d25a5c42953059dc0f8d8e46b5a59493f5e28c516415412c3f2b311d64c38 AS mise
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 USER root:root
 # git, curl and lsof are not in the mise registry; perl comes with Debian.
