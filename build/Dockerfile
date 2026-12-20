@@ -3,7 +3,7 @@
 # Stages are grouped by how often their inputs change, and each lands in the final image
 # through COPY --link. A Claude Code bump rebuilds the claude stage and replaces its layer;
 # every other layer keeps its digest, so CI skips them and users do not re-pull them.
-# Stages that install "latest" versions (toolchains, cli, npm-tools, browsers, venv,
+# Stages that install "latest" versions (toolchains, cli, npm-tools, venv,
 # agent-config) rebuild only when their own instructions or the mise stage change.
 
 FROM icecodexi/python:debian-nonroot@sha256:083d6b22c4ad0f0c5e78484bad1b92fbcd110eeaca59a2697a48db3b1de86269 AS secure-mirrors
@@ -188,7 +188,6 @@ cat > "${HOME}/.config/mise/conf.d/40-npm-tools.toml" <<'CONFIG'
 "npm:@getpaseo/cli" = "latest"
 "npm:openskills" = "latest"
 "npm:firecrawl-cli" = "latest"
-"npm:playwright-core" = "latest"
 "npm:oxlint" = "latest"
 "npm:oxfmt" = "latest"
 CONFIG
@@ -200,11 +199,6 @@ find "${HOME}/.local/share/mise/installs/npm-getpaseo-cli" -type f -name claude 
         -path '*/@anthropic-ai/claude-agent-sdk-linux-*/claude' \
     -exec ln -sfn "${HOME}/.local/share/mise/installs/claude-code/latest/claude" {} \;
 EOF
-
-
-# The headless shell cannot load extensions, so install only full Chromium.
-FROM npm-tools AS browsers
-RUN playwright-core install --no-shell chromium
 
 
 # Python dependencies: shared plugin venv and the parser for system-Python hooks.
@@ -432,12 +426,6 @@ USER root:root
 # Codex's Linux sandbox runs the first bwrap on PATH; without one it warns and falls back to
 # a bundled helper.
 RUN install_packages bubblewrap
-# Chromium's system libraries. playwright-core comes from a bind mount, so the image gets the
-# apt packages without a second copy of node and playwright-core.
-RUN --mount=type=bind,from=npm-tools,source=/home/nonroot/.local/share/mise/installs,target=/home/nonroot/.local/share/mise/installs \
-    PATH="${HOME}/.local/share/mise/installs/node/latest/bin:${PATH}" \
-    "${HOME}/.local/share/mise/installs/npm-playwright-core/latest/node_modules/.bin/playwright-core" install-deps chromium \
-    && rm -rf /var/lib/apt/lists/*
 USER nonroot:nonroot
 
 
@@ -468,12 +456,10 @@ COPY --link --parents --from=npm-tools \
     /./home/nonroot/.local/share/mise/installs/npm-getpaseo-cli \
     /./home/nonroot/.local/share/mise/installs/npm-openskills \
     /./home/nonroot/.local/share/mise/installs/npm-firecrawl-cli \
-    /./home/nonroot/.local/share/mise/installs/npm-playwright-core \
     /./home/nonroot/.local/share/mise/installs/npm-oxlint \
     /./home/nonroot/.local/share/mise/installs/npm-oxfmt \
     /./home/nonroot/.config/mise/conf.d/40-npm-tools.toml \
     /
-COPY --link --parents --from=browsers /./home/nonroot/.cache/ms-playwright /
 COPY --link --from=venv /home/ /home/
 COPY --link --parents --from=agent-config \
     /./home/nonroot/.claude \

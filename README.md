@@ -1,6 +1,6 @@
 # claude-code-plugins-setup
 
-预装 Claude Code、Codex、Chromium、fff MCP、Entire CLI 和默认启用的安全 hooks 的 Linux 开发镜像。每个角色只启用需要的插件和技能，面向可信的单人 Claude Code 开发环境，不用于多租户隔离。
+预装 Claude Code、Codex、fff MCP、Entire CLI 和默认启用的安全 hooks 的 Linux 开发镜像。每个角色只启用需要的插件和技能，面向可信的单人 Claude Code 开发环境，不用于多租户隔离。
 
 ## 快速开始
 
