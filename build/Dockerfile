@@ -300,8 +300,8 @@ for s in \
     IceCodeNew/skills/axiomatic-design-audit \
     IceCodeNew/skills/code-review-page \
     IceCodeNew/skills/devflow \
+    IceCodeNew/skills/doc-coauthoring \
     IceCodeNew/skills/i-see-n \
-    IceCodeNew/skills/team-onboarding \
     IceCodeNew/skills/testing-discipline \
     lichuang/how-to-read-code \
     IceCodeNew/psiace-skills/skills/fast-rust \
@@ -314,8 +314,6 @@ for s in \
     scarletkc/agents/skills/worktree-pr \
     tommy0103/better-readme-skill/skills/better-readme \
     lencx/skills/skills/keel \
-    anthropics/skills/skills/doc-coauthoring \
-    anthropics/skills/skills/internal-comms \
     Lakr233/Cookey/skills/website-login
 do
     openskills install "$s" -g -y
@@ -599,7 +597,9 @@ test "${HOME}/.agents/AGENTS.md" -ef "${HOME}/.claude/CLAUDE.md"
 test "${HOME}/.codex/AGENTS.md" -ef "${HOME}/.claude/CLAUDE.md"
 test ! -e "${HOME}/.claude/skills/tdd"
 test ! -e "${HOME}/.claude/skills/piglet"
-for skill in axiomatic-design-audit code-review-page devflow i-see-n team-onboarding testing-discipline; do
+test ! -e "${HOME}/.claude/skills/team-onboarding"
+test ! -e "${HOME}/.claude/skills/internal-comms"
+for skill in axiomatic-design-audit code-review-page devflow doc-coauthoring i-see-n testing-discipline; do
     dir="${HOME}/.claude/skills/$skill"
     test -s "$dir/SKILL.md"
     jq -e --arg skill "$skill" '.repoUrl == "https://github.com/IceCodeNew/skills" and .subpath == $skill' \
@@ -613,7 +613,7 @@ for skill in fast-rust friendly-python modular-go; do
         "$dir/.openskills.json" >/dev/null
     test "${HOME}/.agents/skills/$skill" -ef "$dir"
 done
-for skill in keel doc-coauthoring internal-comms website-login; do
+for skill in keel website-login; do
     dir="${HOME}/.claude/skills/$skill"
     test -s "$dir/SKILL.md"
     test "${HOME}/.agents/skills/$skill" -ef "$dir"

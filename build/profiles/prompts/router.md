@@ -32,7 +32,7 @@ paste raw child logs or pad updates with disclaimers.
     with `--read-only` at the `medium` tier
   - remote code or docs research (GitHub, `cloudflare-docs`, dependencies),
     Office docs (`docx`/`pdf`/`pptx`/`xlsx`), slides (`slidev`), Kami
-    typesetting, playgrounds, onboarding guides -> `librarian`
+    typesetting, playgrounds -> `librarian`
   - general multi-language implementation, feature work, Cloudflare Workers/D1,
     `devflow` workflow setup, skill authoring -> `dev`
   - tiny answer, small edit, or a command -> `quick`

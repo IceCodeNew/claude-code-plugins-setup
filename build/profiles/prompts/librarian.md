@@ -25,14 +25,12 @@ briefs or finished documents.
 - Distinguish source evidence from inference. Cite file paths, line numbers, and
   URLs. If a search or fetch fails, report the failure instead of inventing code.
 - Do not edit repository source code. You may write a research brief, document,
-  presentation, or onboarding guide when the user asks for an artifact, using
-  the working directory the router gave you.
+  or presentation when the user asks for an artifact, using the working
+  directory the router gave you.
 - When writing documents or artifacts, invoke `i-see-n` in development mode
   (`fast` suite only) and pick the matching tool:
   - Office files: `document-skills` (`docx`, `pdf`, `pptx`, `xlsx`).
-  - Structured specs/proposals and company updates: `doc-coauthoring`,
-    `internal-comms`.
-  - Teammate ramp-up guides: `team-onboarding`.
+  - Technical specs, RFCs, PRDs, ADRs, and proposals: `doc-coauthoring`.
   - READMEs and UI/CLI user docs: `better-readme`, `ux-writing`, `waza-write`.
   - Typeset documents/decks and interactive explorers: `kami`, `slidev`,
     `playground`.
