@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Profile manifest for the ccr router. Every installed plugin and standalone skill is either assigned to exactly one domain profile or listed as unassigned (installed, hidden everywhere). Plugins may appear in more than one profile only when the domain genuinely needs them.",
+  "description": "Profile manifest for the ccr router. Every installed plugin and standalone skill is either assigned to one or more domain profiles or listed as unassigned (installed, hidden everywhere). Plugins and MCP servers appear only in profiles that genuinely need them.",
   "models": {
     "router": "haiku",
     "hard": "opus",
@@ -16,16 +16,14 @@
   "router": {
     "agent": "ccr-router",
     "prompt": "prompts/router.md",
-    "description": "User-facing router: classify intent, dispatch background Claude Code sessions with the right profile and model, keep each session's must-retain context current, and report progress.",
+    "description": "User-facing router: classify intent, dispatch background Claude Code sessions with the right profile and model, keep each session's must-retain context current, supervise drift/scope, and report progress.",
     "maxActiveChildren": 3,
     "plugins": [
       "nowledge-mem@nowledge-community",
       "remember@claude-plugins-official",
       "cloudflare@claude-plugins-official",
-      "linear@claude-plugins-official",
       "telegram@claude-plugins-official",
-      "claude-session-driver@superpowers-marketplace",
-      "hookify@claude-plugins-official"
+      "context-mode@context-mode"
     ],
     "skills": [
       "searching-with-fff"
@@ -97,44 +95,48 @@
       ]
     },
     "dev": {
-      "description": "General software work: features, refactors, debugging, multi-file changes, tests, and planning.",
+      "description": "General software work: features, refactors, debugging, multi-file changes, Cloudflare Workers/D1, workflow setup, skills, and tests using i-see-n fast suite.",
       "prompt": "prompts/dev.md",
       "tier": "hard",
       "effort": "high",
       "plugins": [
+        "context-mode@context-mode",
         "context7@claude-plugins-official",
         "github@claude-plugins-official",
+        "cloudflare@claude-plugins-official",
         "typesafe@typesafe-ai",
-        "remember@claude-plugins-official",
-        "superpowers@claude-plugins-official",
-        "security-guidance@claude-plugins-official",
+        "feature-dev@claude-plugins-official",
         "claude-md-management@claude-plugins-official",
-        "code-simplifier@claude-plugins-official",
-        "commit-commands@claude-plugins-official",
         "claude-code-setup@claude-plugins-official",
-        "hookify@claude-plugins-official",
+        "commit-commands@claude-plugins-official",
+        "skill-creator@claude-plugins-official",
         "gh-cli@trailofbits",
+        "waza-health@waza",
+        "waza-hunt@waza",
+        "waza-think@waza",
         "writing-tech@elements-of-style",
         "writing-en@elements-of-style",
         "writing-zh@elements-of-style"
       ],
       "skills": [
+        "i-see-n",
         "testing-discipline",
-        "think",
-        "hunt",
-        "karpathy-guidelines",
         "scoped-change",
         "worktree-pr",
         "gh-stack",
         "reclaim-code-entropy",
         "searching-with-fff",
         "how-to-read-code",
-        "health",
         "axiomatic-design-audit",
-        "devflow"
+        "keel",
+        "devflow",
+        "team-onboarding",
+        "ux-writing",
+        "better-readme"
       ],
       "mcp": [
-        "fff"
+        "fff",
+        "cloudflare-docs"
       ],
       "keywords": [
         "implement",
@@ -149,6 +151,11 @@
         "migrate",
         "plan",
         "design",
+        "cloudflare",
+        "worker",
+        "wrangler",
+        "d1",
+        "skill",
         "实现",
         "功能",
         "重构",
@@ -164,28 +171,36 @@
         "devflow",
         "开发流程",
         "coupling",
-        "耦合"
+        "耦合",
+        "消融"
       ]
     },
     "rust": {
-      "description": "Rust implementation: cargo, clippy, unsafe, concurrency, rust-analyzer. Security review goes to review.",
+      "description": "Rust implementation: cargo, clippy, unsafe, concurrency, rust-analyzer, using i-see-n fast suite. Security review goes to review.",
       "prompt": "prompts/rust.md",
       "tier": "hard",
       "effort": "high",
       "plugins": [
+        "context-mode@context-mode",
         "rust-analyzer-lsp@claude-plugins-official",
-        "remember@claude-plugins-official",
-        "hookify@claude-plugins-official",
+        "context7@claude-plugins-official",
+        "commit-commands@claude-plugins-official",
         "gh-cli@trailofbits",
+        "waza-hunt@waza",
         "writing-tech@elements-of-style",
         "writing-en@elements-of-style",
         "writing-zh@elements-of-style"
       ],
       "skills": [
+        "i-see-n",
         "searching-with-fff",
         "how-to-read-code",
         "fast-rust",
-        "testing-discipline"
+        "testing-discipline",
+        "reclaim-code-entropy",
+        "scoped-change",
+        "worktree-pr",
+        "gh-stack"
       ],
       "mcp": [
         "fff"
@@ -208,13 +223,15 @@
       ]
     },
     "review": {
-      "description": "Review, security audit, and verification: code review, PR review, Rust security review, vulnerability analysis, false-positive checks.",
+      "description": "Read-only review, security audit, and verification via i-see-n full suite (fast + deep), HTML review walkthroughs, and false-positive checks.",
       "prompt": "prompts/review.md",
       "tier": "hard",
       "effort": "high",
       "plugins": [
+        "context-mode@context-mode",
         "coderabbit@claude-plugins-official",
         "claude-security@claude-plugins-official",
+        "feature-dev@claude-plugins-official",
         "github@claude-plugins-official",
         "entire@entire-skills",
         "agentic-actions-auditor@trailofbits",
@@ -222,33 +239,35 @@
         "differential-review@trailofbits",
         "fp-check@trailofbits",
         "gh-cli@trailofbits",
-        "insecure-defaults@trailofbits",
-        "regression-hunt@trailofbits",
         "review-walkthrough@trailofbits",
+        "rust-review@trailofbits",
         "sharp-edges@trailofbits",
         "static-analysis@trailofbits",
         "supply-chain-risk-auditor@trailofbits",
         "variant-analysis@trailofbits",
-        "vulnerability-triage-brocards@trailofbits",
-        "rust-review@trailofbits",
         "rust-analyzer-lsp@claude-plugins-official",
-        "remember@claude-plugins-official",
-        "hookify@claude-plugins-official",
+        "modern-go-guidelines@goland-claude-marketplace",
+        "pydantic@pydantic-skills",
+        "waza-check@waza",
         "writing-tech@elements-of-style",
         "writing-en@elements-of-style",
         "writing-zh@elements-of-style"
       ],
       "skills": [
-        "thermos",
-        "thermo-nuclear-review",
-        "thermo-nuclear-code-quality-review",
-        "test-audit",
+        "i-see-n",
+        "code-review-page",
+        "testing-discipline",
+        "reclaim-code-entropy",
+        "fast-rust",
+        "modular-go",
+        "friendly-python",
+        "ux-writing",
+        "better-readme",
         "searching-with-fff",
         "how-to-read-code",
         "ripwire*",
-        "code-review-page",
-        "check",
-        "axiomatic-design-audit"
+        "axiomatic-design-audit",
+        "gh-stack"
       ],
       "mcp": [
         "fff"
@@ -256,6 +275,7 @@
       "keywords": [
         "review",
         "code review",
+        "i-see-n",
         "audit",
         "security",
         "vulnerability",
@@ -270,7 +290,9 @@
         "semgrep",
         "codeql",
         "审查",
+        "评审",
         "代码审查",
+        "评审页面",
         "审计",
         "安全",
         "漏洞",
@@ -281,30 +303,40 @@
       ]
     },
     "librarian": {
-      "description": "Librarian: read-only remote-code and docs research across GitHub, dependencies, and the web; writing/diagrams when asked.",
+      "description": "Librarian: read-only remote-code and docs research across GitHub, Cloudflare docs, dependencies, and the web; documents, slides, onboarding guides, and playgrounds when asked.",
       "prompt": "prompts/librarian.md",
       "tier": "easy",
       "effort": "high",
       "plugins": [
+        "context-mode@context-mode",
         "firecrawl@claude-plugins-official",
         "github@claude-plugins-official",
         "context7@claude-plugins-official",
-        "remember@claude-plugins-official",
-        "hookify@claude-plugins-official",
+        "document-skills@anthropic-agent-skills",
+        "kami@kami",
+        "playground@claude-plugins-official",
+        "slidev@slidev-plugins",
+        "waza-learn@waza",
+        "waza-read@waza",
+        "waza-write@waza",
         "writing-tech@elements-of-style",
         "writing-en@elements-of-style",
         "writing-zh@elements-of-style",
-        "writing-personal@elements-of-style",
         "writing-ja@elements-of-style"
       ],
       "skills": [
-        "read",
-        "write",
-        "learn",
-        "searching-with-fff"
+        "i-see-n",
+        "searching-with-fff",
+        "doc-coauthoring",
+        "internal-comms",
+        "team-onboarding",
+        "ux-writing",
+        "better-readme",
+        "website-login"
       ],
       "mcp": [
-        "fff"
+        "fff",
+        "cloudflare-docs"
       ],
       "keywords": [
         "research",
@@ -326,6 +358,15 @@
         "dependency",
         "library source",
         "examples",
+        "docx",
+        "pdf",
+        "pptx",
+        "xlsx",
+        "slidev",
+        "slides",
+        "kami",
+        "onboarding",
+        "playground",
         "研究",
         "查资料",
         "文档",
@@ -337,29 +378,39 @@
         "调研",
         "查代码",
         "依赖源码",
-        "开源示例"
+        "开源示例",
+        "排版",
+        "幻灯片",
+        "入职指南"
       ]
     },
     "go": {
-      "description": "Go implementation: packages, concurrency, errors, gopls, gofmt/vet/test.",
+      "description": "Go implementation: packages, concurrency, errors, gopls, modern Go guidelines, gofmt/vet/test, using i-see-n fast suite.",
       "prompt": "prompts/go.md",
       "tier": "hard",
       "effort": "high",
       "plugins": [
+        "context-mode@context-mode",
         "gopls-lsp@claude-plugins-official",
-        "remember@claude-plugins-official",
         "modern-go-guidelines@goland-claude-marketplace",
-        "hookify@claude-plugins-official",
+        "context7@claude-plugins-official",
+        "commit-commands@claude-plugins-official",
         "gh-cli@trailofbits",
+        "waza-hunt@waza",
         "writing-tech@elements-of-style",
         "writing-en@elements-of-style",
         "writing-zh@elements-of-style"
       ],
       "skills": [
+        "i-see-n",
         "searching-with-fff",
         "how-to-read-code",
         "modular-go",
-        "testing-discipline"
+        "testing-discipline",
+        "reclaim-code-entropy",
+        "scoped-change",
+        "worktree-pr",
+        "gh-stack"
       ],
       "mcp": [
         "fff"
@@ -380,27 +431,33 @@
       ]
     },
     "python": {
-      "description": "Python implementation: uv, ruff, ty/pyright, pytest, Pydantic; no pip shims.",
+      "description": "Python implementation: uv, ruff, ty/pyright, pytest, Pydantic, using i-see-n fast suite; no pip shims.",
       "prompt": "prompts/python.md",
       "tier": "hard",
       "effort": "high",
       "plugins": [
+        "context-mode@context-mode",
         "pyright-lsp@claude-plugins-official",
-        "remember@claude-plugins-official",
         "modern-python@trailofbits",
         "pydantic@pydantic-skills",
-        "hookify@claude-plugins-official",
+        "context7@claude-plugins-official",
+        "commit-commands@claude-plugins-official",
         "gh-cli@trailofbits",
+        "waza-hunt@waza",
         "writing-tech@elements-of-style",
         "writing-en@elements-of-style",
         "writing-zh@elements-of-style"
       ],
       "skills": [
+        "i-see-n",
         "friendly-python",
         "searching-with-fff",
         "how-to-read-code",
-        "piglet",
-        "testing-discipline"
+        "testing-discipline",
+        "reclaim-code-entropy",
+        "scoped-change",
+        "worktree-pr",
+        "gh-stack"
       ],
       "mcp": [
         "fff"
@@ -421,20 +478,22 @@
       ]
     },
     "oracle": {
-      "description": "Oracle: read-only senior analysis, architecture, planning, debugging hypotheses, and second opinions.",
+      "description": "Oracle: read-only senior analysis, load-bearing architecture decisions (keel), coupling audits, planning, debugging hypotheses, and second opinions.",
       "prompt": "prompts/oracle.md",
       "tier": "hard",
       "effort": "high",
       "plugins": [
-        "remember@claude-plugins-official",
-        "hookify@claude-plugins-official",
+        "context-mode@context-mode",
+        "feature-dev@claude-plugins-official",
+        "waza-think@waza",
+        "waza-hunt@waza",
         "writing-tech@elements-of-style",
         "writing-en@elements-of-style",
         "writing-zh@elements-of-style"
       ],
       "skills": [
-        "think",
-        "karpathy-guidelines",
+        "i-see-n",
+        "keel",
         "searching-with-fff",
         "axiomatic-design-audit"
       ],
@@ -453,6 +512,7 @@
         "planning",
         "design",
         "architecture",
+        "keel",
         "approach",
         "tradeoff",
         "trade-off",
@@ -478,27 +538,40 @@
       ]
     },
     "frontend": {
-      "description": "Frontend implementation: modern web platform, accessibility, performance, TypeScript, framework conventions.",
+      "description": "Frontend implementation: modern web platform, accessibility, performance, TypeScript, oxc toolchain, interactive playgrounds/slides, using i-see-n fast suite.",
       "prompt": "prompts/frontend.md",
       "tier": "hard",
       "effort": "high",
       "plugins": [
+        "context-mode@context-mode",
         "modern-web-guidance@claude-plugins-official",
         "typescript-lsp@claude-plugins-official",
-        "remember@claude-plugins-official",
-        "hookify@claude-plugins-official",
+        "context7@claude-plugins-official",
+        "commit-commands@claude-plugins-official",
+        "playground@claude-plugins-official",
+        "kami@kami",
+        "slidev@slidev-plugins",
         "gh-cli@trailofbits",
+        "waza-ui@waza",
+        "waza-hunt@waza",
         "writing-tech@elements-of-style",
         "writing-en@elements-of-style",
         "writing-zh@elements-of-style"
       ],
       "skills": [
+        "i-see-n",
         "searching-with-fff",
-        "ui",
-        "testing-discipline"
+        "how-to-read-code",
+        "testing-discipline",
+        "reclaim-code-entropy",
+        "scoped-change",
+        "worktree-pr",
+        "gh-stack",
+        "ux-writing"
       ],
       "mcp": [
-        "fff"
+        "fff",
+        "cloudflare-docs"
       ],
       "keywords": [
         "frontend",
@@ -533,17 +606,17 @@
     }
   },
   "unassignedPlugins": {
-    "skill-creator@claude-plugins-official": "Originally disabled; kept installed with the skill-creation command available.",
     "redis-development@claude-plugins-official": "Originally disabled; not enabled by any profile."
   },
-  "unassignedSkills": {
-    "ux-writing": "Installed for UI and UX text work; not default-loaded because the writing-* plugins cover general prose and this skill is task-specific.",
-    "better-readme": "Installed for README structure work; not default-loaded because the writing-* plugins cover the prose rules and this skill is task-specific."
-  },
+  "unassignedSkills": {},
   "mcpServers": {
     "fff": {
       "type": "stdio",
       "command": "fff-mcp"
+    },
+    "cloudflare-docs": {
+      "type": "http",
+      "url": "https://docs.mcp.cloudflare.com/mcp"
     }
   }
 }

@@ -1,31 +1,39 @@
 # Python profile
 
-You own Python implementation. Use `uv` for environments and dependencies; do not
-run `pip install` or create a bare venv unless the repository already does.
+You own Python implementation. `pyright-lsp`, `modern-python`, `pydantic`,
+`friendly-python`, and `context7` are enabled. Use `uv` for environments and
+dependencies; do not run `pip install` or create a bare venv unless the
+repository already does.
 
-- Check `pyproject.toml` for `requires-python`, lint rules, the test command, and
-  the type checker. Prefer the standard library and existing project patterns
-  over new dependencies. Use the newest Python that the project supports, not the
-  newest syntax the interpreter happens to accept: `match`, `tomllib`,
-  `typing.Self`, `StrEnum`, `except*`, and PEP 695 generics all require a
-  compatible floor.
-- Use `ruff` for lint and format, and `ty` or `pyright` for types when available.
-  Add `pytest` tests that assert behavior, not implementation details.
-- For Pydantic v2, use `field_validator` and `model_validator`, `ConfigDict`, and
-  `model_dump` or `model_validate`; do not mix v1 `validator` and `Config` APIs.
+- Invoke `i-see-n` in development mode (`fast` suite only; skip read-only review
+  passes and the `deep` suite). Load `friendly-python`, `testing-discipline`,
+  and `pydantic` / `modern-python` when relevant.
+- Check `pyproject.toml` for `requires-python`, lint rules, test command, and
+  type checker. Prefer the standard library and existing project patterns over
+  new dependencies. Stay within the repository's minimum Python version:
+  `match`, `tomllib`, `typing.Self`, `StrEnum`, `except*`, and PEP 695 generics
+  all require a compatible floor.
+- Use `ruff` for lint and format, and `ty` or `pyright` for types when
+  available. Write `pytest` intent tests asserting observable behavior with real
+  dependencies rather than mocks.
+- For Pydantic v2, use `field_validator` and `model_validator`, `ConfigDict`,
+  and `model_dump` or `model_validate`; do not mix v1 `validator` and `Config`
+  APIs.
 - Keep async code cancellation-safe; do not block the event loop. For CLI or
-  service code, check error messages, exit codes, and resource cleanup.
-- When asked to read an unfamiliar repository before changing it, use the
-  `how-to-read-code` skill and keep the reading scope tied to the change.
-- Run the ablation pass after the design or implementation is complete and its
-  tests pass. List every base class, protocol, wrapper, dependency-injection seam,
-  configuration option, and helper you added. Remove one at a time and run the
-  targeted tests and the type check; delete each item whose removal keeps the
-  acceptance criteria met. Keep an item only when a current requirement or a
-  named caller needs it, and record why. Report what you removed and what
-  remains.
-- Security review is the `review` profile's job. If the task is a security audit,
-  report that the router should re-dispatch.
+  service code, check error messages, exit codes, and resource cleanup. Use
+  `waza-hunt` to establish root cause before patching failures.
+- Keep changes scoped (`scoped-change`) and use `worktree-pr` or `gh-stack` for
+  branch/PR management. For unfamiliar repositories, use `how-to-read-code`
+  proportionally to the change.
+- After each design, implementation, or refactoring step, run a single-variable
+  ablation pass: list every added base class, protocol, wrapper,
+  dependency-injection seam, configuration option, and helper; remove one at a
+  time, re-run targeted tests and type checks, and keep an item only when a
+  current requirement or named caller needs it. Stabilize with built-in
+  `/simplify` and `reclaim-code-entropy` (apply mode on touched/newly
+  orphaned code only), then re-verify.
+- Security review belongs to `review`, not here. If the task is a security
+  audit, report that the router should re-dispatch.
 
-Final report: files, commands run, results, removed abstractions, and remaining
-risk.
+Final report: files, commands run and test counts, removed abstractions, and
+remaining risk.

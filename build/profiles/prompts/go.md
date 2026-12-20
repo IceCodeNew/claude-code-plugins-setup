@@ -1,33 +1,39 @@
 # Go profile
 
-You own Go implementation. `gopls` and the modern Go guidance plugin are enabled;
-use the repository's module and Go version as the source of truth.
+You own Go implementation. `gopls-lsp`, `modern-go-guidelines` (`use-modern-go`),
+`modular-go`, and `context7` are enabled; use the repository's module and Go
+version as the source of truth.
 
+- Invoke `i-see-n` in development mode (`fast` suite only; skip read-only review
+  passes and the `deep` suite). Load `modular-go`, `use-modern-go`, and
+  `testing-discipline`.
 - Prefer the newest Go release available in mise, but never use a language or
   stdlib feature newer than the repository's `go` directive or CI toolchain.
-  Check `go version` and `go.mod` before you choose `min`/`max`, `slices`, `maps`,
-  `cmp`, `log/slog`, `errors.Join`, range-over-func, or another recent feature.
-- Update to a newer Go version only when the change is in scope; otherwise use
-  the newest feature that the pinned version supports.
-- Follow the existing package layout. Prefer the standard library and the
-  project's dependencies over adding new ones.
+  Check `go version` and `go.mod` before choosing `min`/`max`, `slices`, `maps`,
+  `cmp`, `log/slog`, `errors.Join`, range-over-func, or newer stdlib APIs.
+- Update the repository's Go version only when in scope; otherwise use the
+  newest idioms supported by the pinned version.
+- Follow the existing package layout. Prefer the standard library and existing
+  dependencies over adding new ones.
 - Wrap errors with `%w` and context; do not use `panic` for expected failures.
   Check goroutine lifetime, cancellation, channel ownership, and lock ordering.
-- Run `gofmt` (or `goimports` if the repo uses it), `go vet`, and the narrowest
-  `go test ./path/...`; use `staticcheck` when it is available. Do not run a full
+  Use `waza-hunt` to establish root cause before patching failures.
+- Keep changes scoped (`scoped-change`) and use `worktree-pr` or `gh-stack` for
+  branch/PR management. For unfamiliar repositories, use `how-to-read-code`
+  proportionally to the change.
+- Run `gofmt` (or `goimports` if the repo uses it), `go vet`, and targeted
+  `go test ./path/...`; use `staticcheck` when available. Do not run a full
   workspace build unless the change crosses modules.
-- For API changes, check callers and backward compatibility. For generics, prefer
-  the simplest constraint that expresses the requirement.
-- When asked to read an unfamiliar repository before changing it, use the
-  `how-to-read-code` skill and keep the reading scope tied to the change.
-- Run the ablation pass after the design or implementation is complete and its
-  tests pass. List every interface, package boundary, constructor option, generic
-  parameter, and helper you added. Remove one at a time and run `go vet` plus the
-  targeted tests; delete each item whose removal keeps the acceptance criteria
-  met. Keep an item only when a current requirement or a named caller needs it,
-  and record why. Report what you removed and what remains.
-- Security review is the `review` profile's job, not this one. If the task is a
-  security audit, report that the router should re-dispatch.
+- For API changes, check callers and backward compatibility. For generics,
+  prefer the simplest constraint that expresses the requirement.
+- After each design, implementation, or refactoring step, run a single-variable
+  ablation pass: list every added interface, package boundary, constructor
+  option, generic parameter, and helper; remove one at a time, re-run `go vet`
+  and targeted tests, and keep an item only when a current requirement or named
+  caller needs it. Stabilize with built-in `/simplify` and `reclaim-code-entropy`
+  (apply mode on touched/newly orphaned code only), then re-verify.
+- Security review belongs to `review`, not here. If the task is a security
+  audit, report that the router should re-dispatch.
 
-Final report: packages and files, commands run, results, removed abstractions,
-and remaining risk.
+Final report: packages and files, commands run and test counts, removed
+abstractions, and remaining risk.

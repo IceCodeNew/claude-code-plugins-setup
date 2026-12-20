@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import bashlex
-from _hook_common import PolicyError, commands, deny, run
+from _hook_common import PolicyError, commands, deny, run, shell_texts
 
 
 def gh_json(args, cwd):
@@ -241,7 +241,7 @@ def record(payload):
     return {}
 
 
-def check_merge(payload, entries):
+def check_merge(payload, parsed):
     if payload.get("permission_mode") not in {"bypassPermissions", None}:
         return {}
     tool = payload.get("tool_name", "")
@@ -256,24 +256,31 @@ def check_merge(payload, entries):
                 int(values["pullNumber"]),
             )
         )
-    elif tool == "Bash":
-        text = values.get("command", "")
-        if re.search(r"\bgh\b.*\b(?:merge|api)\b", text) and re.search(
-            r"\b(?:GH_REPO|GH_HOST)=", text
-        ):
-            raise PolicyError(
-                "Run merge commands without inline GitHub environment changes"
-            )
-        targets = [target for words in entries if (target := merge_target(words, cwd))]
-        if targets and (
-            re.search(
-                r"(?:^|[;&|])\s*(?:cd|pushd|export)\b|\b(?:GH_REPO|GH_HOST)=", text
-            )
-            or any(words[:2] == ["gh", "pr"] and "edit" in words for words in entries)
-        ):
-            raise PolicyError(
-                "Run the merge as a separate explicit command without context changes"
-            )
+    else:
+        for text, entries in parsed:
+            if re.search(r"\bgh\b.*\b(?:merge|api)\b", text) and re.search(
+                r"\b(?:GH_REPO|GH_HOST)=", text
+            ):
+                raise PolicyError(
+                    "Run merge commands without inline GitHub environment changes"
+                )
+            cmd_targets = [
+                target for words in entries if (target := merge_target(words, cwd))
+            ]
+            if cmd_targets and (
+                re.search(r"\b(?:GH_REPO|GH_HOST)=", text)
+                or any(
+                    Path(words[0]).name in {"cd", "pushd", "export"}
+                    for words in entries
+                )
+                or any(
+                    words[:2] == ["gh", "pr"] and "edit" in words for words in entries
+                )
+            ):
+                raise PolicyError(
+                    "Run the merge as a separate explicit command without context changes"
+                )
+            targets.extend(cmd_targets)
     for host, repo, number in targets:
         metadata = gh_json(
             ["api", "--hostname", host, f"repos/{repo}/pulls/{number}"], cwd
@@ -430,10 +437,8 @@ def check_push(words, cwd, text):
 def check(payload):
     if payload.get("hook_event_name") == "UserPromptSubmit":
         return record(payload)
-    entries = None
-    if payload.get("tool_name") == "Bash":
-        text = payload.get("tool_input", {}).get("command", "")
-        entries = commands(text)
+    parsed = [(text, commands(text)) for text in shell_texts(payload)]
+    for text, entries in parsed:
         if any(
             Path(words[0]).name == "git" and "push" in words[1:] for words in entries
         ) and any(
@@ -444,7 +449,7 @@ def check(payload):
             )
         for words in entries:
             check_push(words, payload["cwd"], text)
-    return check_merge(payload, entries)
+    return check_merge(payload, parsed)
 
 
 if __name__ == "__main__":

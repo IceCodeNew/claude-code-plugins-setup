@@ -1,36 +1,41 @@
 ---
-description: Run the mandatory review stages and report findings
+description: Run i-see-n full-suite read-only review and report verified findings
 argument-hint: "[diff range, path, or PR number/URL]"
 ---
 Review $ARGUMENTS (or the current diff when no argument is given).
 
 If the argument is a PR number or URL, fetch metadata and diff with `gh pr view`
-and `gh pr diff`. Otherwise read the changed code, its callers, and the tests.
+and `gh pr diff`. Keep diffs, static measurements, and scratch files outside the
+checkout; stay strictly read-only and do not install project dependencies.
 
-Assume the code is already stable: simplification (`code-simplifier` plus
-`reclaim-code-entropy`) belongs to the dev stabilization stage, before review.
-Do not start a simplification pass here.
+Assume the code is already stable: simplification (built-in `/simplify` plus
+`reclaim-code-entropy` apply mode) belongs to implementation before review. Do
+not start a simplification pass here.
 
 ## Mandatory stages
 
-1. **Standard review checks.** Run `test-audit` and `ripwire` where they apply.
-   Do not skip one silently; if it does not apply, say why.
-2. **Security check.** After the standard checks, read
-   `~/.claude/commands/security-check.md` and follow it. It is read-only.
+1. **Fast pass (`i-see-n`).** Follow `i-see-n`'s Fast pass with matching `fast`
+   skills (`testing-discipline`, `reclaim-code-entropy` audit mode, language and
+   doc skills), scope/contract/boundary/recovery checks, complexity deltas, and
+   `ripwire` / `waza-check` where they apply. State why if a check does not
+   apply.
+2. **Deep pass and security check.** Run matching `i-see-n` `deep` audits
+   (`sharp-edges`, `differential-review`, `rust-review` for Rust,
+   `supply-chain-risk-auditor`, `agentic-actions-auditor`), plus
+   `~/.claude/commands/security-check.md` (read-only). Keep orchestrators like
+   `rust-review` in the main thread.
 3. **False-positive verification.** Use `fp-check` on every security finding
-   that needs confirmation.
+   that needs confirmation before reporting it as verified.
 
 ## Optional / user-triggered
 
-- `rust-review` is optional and only when the change is Rust.
-- `code-review-page` is artifact-only; run it when the user asks for an HTML
-  review page.
-- `thermos` / `thermo-nuclear-*` are **not** part of this command. They are
-  expensive and must be triggered by the user separately.
+- `code-review-page` is artifact-only; run it when the user asks for an
+  interactive HTML review walkthrough page.
 
 ## Output
 
-Report findings first, ordered by severity. Each finding needs file:line, the
-concrete failure scenario, why the code allows it, and a minimal verification
-step. Separate confirmed defects from suspicions and say what evidence is
-missing. Finish with a verdict: approve, changes needed, or blocked.
+Report revision range and findings first, ordered by severity. Each finding
+needs `file:line` (and side for deletions), the concrete failure scenario, why
+the code allows it, and a minimal fix or verification step. Separate confirmed
+defects from suspicions and state missing evidence, complexity deltas, and
+checks run/skipped. Finish with a verdict: approve, changes needed, or blocked.

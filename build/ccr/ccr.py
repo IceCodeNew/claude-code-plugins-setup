@@ -54,14 +54,15 @@ ROUTER_DESCRIPTION = (
 )
 ROUTER_DISALLOWED_TOOLS = ("Edit", "Write", "NotebookEdit", "Agent", "Workflow")
 SAFETY_ROLES = {
-    "block-rm": ("PreToolUse", "Bash"),
-    "require-tmux": ("PreToolUse", "Bash"),
+    "block-rm": ("PreToolUse", "Bash|mcp__.*__ctx_(?:execute(?:_file)?|batch(?:_execute)?)"),
+    "require-tmux": ("PreToolUse", "Bash|mcp__.*__ctx_(?:execute(?:_file)?|batch(?:_execute)?)"),
     "protected-branches": (
         "PreToolUse",
-        "Bash|mcp__.*__merge_pull_request",
+        "Bash|mcp__.*__merge_pull_request|mcp__.*__ctx_(?:execute(?:_file)?|batch(?:_execute)?)",
     ),
     "post-edit-check": ("PostToolUse", "Write|Edit"),
 }
+ROUTER_SAFETY_ROLES = ("block-rm", "require-tmux", "protected-branches")
 # Settings that make providers and credentials work; copied from the user's
 # settings because profile sessions deliberately ignore user settings.
 AUTH_KEYS = (
@@ -179,11 +180,6 @@ def state_home(explicit: str | None = None) -> Path:
 def config_dir(explicit: str | None = None) -> Path:
     value = explicit or os.environ.get("CLAUDE_CONFIG_DIR")
     return Path(value).expanduser() if value else Path.home() / ".claude"
-
-
-def config_dir_path(explicit: str | None) -> Path:
-    """Return the config directory without colliding with the parameter name."""
-    return config_dir(explicit)
 
 
 def ccr_config_dir(state: Path) -> Path:
@@ -637,7 +633,7 @@ def router_permissions() -> dict:
     }
 
 
-def hook_entry(script: Path, role: str) -> dict:
+def hook_entry(script: Path) -> dict:
     return {
         "type": "command",
         "command": hook_python(),
@@ -660,32 +656,36 @@ def safety_hooks(roles: list[str], root: Path) -> dict:
         if role == "protected-branches":
             targets.append(("UserPromptSubmit", None))
         for hook_event, hook_matcher in targets:
-            group = {"hooks": [hook_entry(script, role)]}
+            group = {"hooks": [hook_entry(script)]}
             if hook_matcher is not None:
                 group["matcher"] = hook_matcher
             hooks.setdefault(hook_event, []).append(group)
     return hooks
 
 
-def router_hooks(root: Path) -> dict:
+def router_hooks(root: Path, config: Path) -> dict:
     script = root / "route-hint.py"
     if not script.is_file():
         raise CcrError(f"Missing route hint hook: {script}")
-    return {
-        "UserPromptSubmit": [
-            {
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": hook_python(),
-                        "args": ["-E", "-s", str(script)],
-                        "timeout": 5,
-                        "onFailure": "continue",
-                    }
-                ]
-            }
-        ]
-    }
+    hooks = safety_hooks(
+        enabled_safety_roles(list(ROUTER_SAFETY_ROLES), config),
+        root,
+    )
+    hooks.setdefault("UserPromptSubmit", []).insert(
+        0,
+        {
+            "hooks": [
+                {
+                    "type": "command",
+                    "command": hook_python(),
+                    "args": ["-E", "-s", str(script)],
+                    "timeout": 5,
+                    "onFailure": "continue",
+                }
+            ]
+        },
+    )
+    return hooks
 
 
 def enabled_safety_roles(roles: list[str], config: Path) -> list[str]:
@@ -702,7 +702,6 @@ def enabled_safety_roles(roles: list[str], config: Path) -> list[str]:
 def profile_settings(
     name: str,
     profile: dict,
-    manifest: dict,
     plugins: list[str],
     skills: list[str],
     config: Path,
@@ -781,7 +780,7 @@ def router_settings(
             skill: ("on" if skill in enabled_skills else "off") for skill in skills
         },
         "permissions": router_permissions(),
-        "hooks": router_hooks(hooks_root),
+        "hooks": router_hooks(hooks_root, config),
         "env": {
             "CCR_HOME": str(state),
             "CCR_PROFILE": "router",
@@ -916,11 +915,7 @@ def router_agent_markdown(name: str, definition: dict) -> str:
     return "\n".join(lines) + definition["prompt"]
 
 
-def router_agents_json(name: str, definition: dict) -> str:
-    return json.dumps({name: definition}, ensure_ascii=False)
-
-
-def resolve_mcp_server(name: str, definition: dict) -> dict:
+def resolve_mcp_server(definition: dict) -> dict:
     server = dict(definition)
     command = server.get("command")
     if isinstance(command, str) and "/" not in command:
@@ -938,15 +933,14 @@ COMMAND_MARKER = "<!-- ccr-command -->"
 
 
 def install_commands(
-    source: Path, config: Path, state: Path
+    source: Path, config: Path
 ) -> tuple[list[str], list[str], list[str]]:
-    """Install the user-invocable commands; never overwrite a human's command.
+    """Install ccr workflow commands; never overwrite a human's command.
 
-    Commands are global because plugin-scoped commands would be namespaced. They
-    set `disable-model-invocation`, so they do not enter the model's skill list.
-    The router's prompt forbids running implementation commands; its agent also
-    disallows Edit/Write/Agent, so a mis-invoked command cannot implement in the
-    router.
+    Commands are global because plugin-scoped commands would be namespaced, and
+    remain model-invocable inside role sessions. The router's prompt forbids
+    running implementation commands; its agent also disallows Edit/Write/Agent,
+    so a mis-invoked command cannot implement in the router.
     """
     directory = source / "commands"
     target_dir = config / "commands"
@@ -964,10 +958,8 @@ def install_commands(
         if target.exists() and COMMAND_MARKER not in target.read_text(errors="replace"):
             skipped.append(name)
             continue
-        if write_text(target, body + "\n"):
-            installed.append(name)
-        else:
-            installed.append(name)
+        write_text(target, body + "\n")
+        installed.append(name)
     if target_dir.is_dir():
         for path in sorted(target_dir.glob("*.md")):
             if path.stem in source_names:
@@ -1003,11 +995,11 @@ def refresh(args) -> int:
         prompt = (root / profile["prompt"]).read_text().rstrip()
         write_text(target / "prompt.md", prompt + "\n\n" + contract.rstrip() + "\n")
         settings, issues = profile_settings(
-            name, profile, manifest, plugins, skills, config, state, hooks_root
+            name, profile, plugins, skills, config, state, hooks_root
         )
         write_json(target / "settings.json", settings, mode=0o600)
         selected = {
-            server: resolve_mcp_server(server, manifest["mcpServers"][server])
+            server: resolve_mcp_server(manifest["mcpServers"][server])
             for server in profile.get("mcp", [])
         }
         write_json(target / "mcp.json", {"mcpServers": selected}, mode=0o600)
@@ -1037,7 +1029,7 @@ def refresh(args) -> int:
     router_file = state / "runtime/router-settings.json"
     write_json(router_file, router, mode=0o600)
     router_servers = {
-        server: resolve_mcp_server(server, manifest["mcpServers"][server])
+        server: resolve_mcp_server(manifest["mcpServers"][server])
         for server in manifest.get("router", {}).get("mcp", [])
     }
     router_mcp = state / "runtime/router-mcp.json"
@@ -1064,7 +1056,7 @@ def refresh(args) -> int:
             write_text(backup, agent_path.read_text(), mode=0o600)
     write_text(agent_path, agent_text, mode=0o600)
     commands_installed, commands_skipped, commands_removed = install_commands(
-        root, config, state
+        root, config
     )
     for name in commands_skipped:
         warnings.append(
@@ -1582,7 +1574,7 @@ def cmd_router(
         "--agent",
         agent_name,
         "--agents",
-        router_agents_json(agent_name, agent_definition),
+        json.dumps({agent_name: agent_definition}, ensure_ascii=False),
         "--mcp-config",
         str(state / "runtime/router-mcp.json"),
     ]

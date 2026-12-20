@@ -8,11 +8,11 @@ import tempfile
 from pathlib import Path
 
 ROLES = {
-    "block-rm": ("PreToolUse", "Bash"),
-    "require-tmux": ("PreToolUse", "Bash"),
+    "block-rm": ("PreToolUse", "Bash|mcp__.*__ctx_(?:execute(?:_file)?|batch(?:_execute)?)"),
+    "require-tmux": ("PreToolUse", "Bash|mcp__.*__ctx_(?:execute(?:_file)?|batch(?:_execute)?)"),
     "protected-branches": (
         "PreToolUse",
-        "Bash|mcp__.*__merge_pull_request",
+        "Bash|mcp__.*__merge_pull_request|mcp__.*__ctx_(?:execute(?:_file)?|batch(?:_execute)?)",
     ),
     "post-edit-check": ("PostToolUse", "Write|Edit"),
 }

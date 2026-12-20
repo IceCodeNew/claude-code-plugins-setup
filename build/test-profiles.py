@@ -344,7 +344,7 @@ class Profiles(unittest.TestCase):
         )
         self.assertNotIn("deniedMcpServers", router)
         self.assertEqual(router["agent"], "ccr-router")
-        self.assertEqual(set(router["hooks"]), {"UserPromptSubmit"})
+        self.assertEqual(set(router["hooks"]), {"UserPromptSubmit", "PreToolUse"})
         router_mcp = json.loads((self.state / "runtime/router-mcp.json").read_text())
         self.assertIn("fff", router_mcp["mcpServers"])
 
@@ -425,17 +425,13 @@ class Profiles(unittest.TestCase):
             }
             expected = set() if name == "quick" else set(default)
             if name == "librarian":
-                expected.update(
-                    {
-                        "writing-personal@elements-of-style",
-                        "writing-ja@elements-of-style",
-                    }
-                )
+                expected.add("writing-ja@elements-of-style")
             self.assertEqual(
                 {plugin for plugin in enabled if plugin.startswith("writing-")},
                 expected,
                 name,
             )
+        self.assertNotIn("writing-personal@elements-of-style", self.plugins)
         router = json.loads(
             (self.state / "runtime/router-settings.json").read_text()
         )
@@ -447,11 +443,21 @@ class Profiles(unittest.TestCase):
             }
         )
 
-    def test_optional_writing_skills_are_not_loaded_by_default(self):
+    def test_doc_skills_are_role_scoped_for_i_see_n(self):
+        ux_roles = {"dev", "review", "librarian", "frontend"}
+        readme_roles = {"dev", "review", "librarian"}
         for name in self.manifest["profiles"]:
             overrides = self.settings(name)["skillOverrides"]
-            self.assertEqual(overrides.get("ux-writing"), "off", name)
-            self.assertEqual(overrides.get("better-readme"), "off", name)
+            self.assertEqual(
+                overrides.get("ux-writing"),
+                "on" if name in ux_roles else "off",
+                name,
+            )
+            self.assertEqual(
+                overrides.get("better-readme"),
+                "on" if name in readme_roles else "off",
+                name,
+            )
         router = json.loads(
             (self.state / "runtime/router-settings.json").read_text()
         )
@@ -459,17 +465,11 @@ class Profiles(unittest.TestCase):
         self.assertEqual(router["skillOverrides"].get("better-readme"), "off")
         self.assertNotIn("tech-doc-style-chinese", skill_names(self.manifest))
         self.assertNotIn("japanese-tech-writing", skill_names(self.manifest))
+        self.assertNotIn("piglet", skill_names(self.manifest))
+        self.assertNotIn("karpathy-guidelines", skill_names(self.manifest))
 
-    def test_writing_prompt_keeps_genres_exclusive(self):
-        librarian = (self.state / "profiles/librarian/prompt.md").read_text()
-        text = " ".join(librarian.split())
-        self.assertIn(
-            "Never load both `writing-tech` and `writing-personal` for the same text.",
-            text,
-        )
+    def test_writing_prompts_do_not_repeat_retired_or_role_scoped_plugins(self):
         for name in self.manifest["profiles"]:
-            if name == "librarian":
-                continue
             prompt = (self.state / f"profiles/{name}/prompt.md").read_text()
             for skill in (
                 "writing-tech",
@@ -496,15 +496,85 @@ class Profiles(unittest.TestCase):
             self.assertIn("scarletkc/agents/skills/ux-writing", text)
             self.assertIn("tommy0103/better-readme-skill/skills/better-readme", text)
 
-    def test_safety_hooks_exist_in_children_and_not_router(self):
+    def test_safety_hooks_cover_children_and_router_pre_tool_use(self):
+        import importlib.machinery
+        import importlib.util
+        import re
+
+        targets = (
+            "Bash",
+            "mcp__plugin_context-mode_context-mode__ctx_execute",
+            "mcp__plugin_context-mode_context-mode__ctx_execute_file",
+            "mcp__plugin_context-mode_context-mode__ctx_batch",
+            "mcp__plugin_context-mode_context-mode__ctx_batch_execute",
+        )
         for name in self.manifest["profiles"]:
             settings = self.settings(name)
             self.assertIn("PreToolUse", settings["hooks"])
             self.assertIn("PostToolUse", settings["hooks"])
+            for group in settings["hooks"]["PreToolUse"]:
+                matcher = group["matcher"]
+                for target in targets:
+                    self.assertIsNotNone(re.search(matcher, target), (name, matcher, target))
+                if Path(group["hooks"][0]["args"][-1]).name == "protected-branches.py":
+                    self.assertIsNotNone(
+                        re.search(
+                            matcher,
+                            "mcp__plugin_github_github__merge_pull_request",
+                        ),
+                        (name, matcher),
+                    )
         router = json.loads(
             (self.state / "runtime/router-settings.json").read_text()
         )
-        self.assertNotIn("PreToolUse", router["hooks"])
+        self.assertIn("PreToolUse", router["hooks"])
+        self.assertNotIn("PostToolUse", router["hooks"])
+        router_pre_scripts = {
+            Path(group["hooks"][0]["args"][-1]).name
+            for group in router["hooks"]["PreToolUse"]
+        }
+        self.assertEqual(
+            router_pre_scripts,
+            {"block-rm.py", "require-tmux.py", "protected-branches.py"},
+        )
+        router_prompt_scripts = [
+            Path(group["hooks"][0]["args"][-1]).name
+            for group in router["hooks"]["UserPromptSubmit"]
+        ]
+        self.assertEqual(
+            router_prompt_scripts,
+            ["route-hint.py", "protected-branches.py"],
+        )
+        for group in router["hooks"]["PreToolUse"]:
+            matcher = group["matcher"]
+            for target in targets:
+                self.assertIsNotNone(re.search(matcher, target), ("router", matcher, target))
+            if Path(group["hooks"][0]["args"][-1]).name == "protected-branches.py":
+                self.assertIsNotNone(
+                    re.search(
+                        matcher,
+                        "mcp__plugin_github_github__merge_pull_request",
+                    ),
+                    ("router", matcher),
+                )
+
+        # Keep ccr.py SAFETY_ROLES and configure-claude.py ROLES in lockstep.
+        # Pass SourceFileLoader explicitly because the container installs ccr without a .py suffix.
+        ccr_path = Path(CCR[-1])
+        ccr_spec = importlib.util.spec_from_file_location(
+            "ccr_mod",
+            ccr_path,
+            loader=importlib.machinery.SourceFileLoader("ccr_mod", str(ccr_path)),
+        )
+        cfg_spec = importlib.util.spec_from_file_location(
+            "cfg_mod", HOOKS / "configure-claude.py"
+        )
+        assert ccr_spec and ccr_spec.loader and cfg_spec and cfg_spec.loader
+        ccr_mod = importlib.util.module_from_spec(ccr_spec)
+        cfg_mod = importlib.util.module_from_spec(cfg_spec)
+        ccr_spec.loader.exec_module(ccr_mod)
+        cfg_spec.loader.exec_module(cfg_mod)
+        self.assertEqual(ccr_mod.SAFETY_ROLES, cfg_mod.ROLES)
 
     def test_prompts_include_contract_and_router_index(self):
         for name in self.manifest["profiles"]:
@@ -592,14 +662,22 @@ class Profiles(unittest.TestCase):
 
     def test_offline_plugins_are_deleted_and_disabled_ones_are_kept(self):
         deleted = {
-            "feature-dev@claude-plugins-official",
             "code-review@claude-plugins-official",
+            "code-simplifier@claude-plugins-official",
             "pr-review-toolkit@claude-plugins-official",
             "ralph-loop@claude-plugins-official",
             "double-shot-latte@superpowers-marketplace",
+            "claude-session-driver@superpowers-marketplace",
+            "superpowers@claude-plugins-official",
+            "linear@claude-plugins-official",
+            "hookify@claude-plugins-official",
+            "security-guidance@claude-plugins-official",
+            "insecure-defaults@trailofbits",
+            "regression-hunt@trailofbits",
+            "vulnerability-triage-brocards@trailofbits",
+            "writing-personal@elements-of-style",
         }
         disabled = {
-            "skill-creator@claude-plugins-official",
             "redis-development@claude-plugins-official",
         }
         self.assertEqual(set(self.manifest["unassignedPlugins"]), disabled)
@@ -610,40 +688,91 @@ class Profiles(unittest.TestCase):
             for plugin in deleted | disabled:
                 self.assertFalse(enabled.get(plugin, False), (name, plugin))
 
-    def test_waza_skills_are_fully_installed_and_ui_has_no_command(self):
+    def test_waza_and_document_plugins_are_role_scoped_and_ui_has_no_command(self):
         dockerfile = (HOOKS.parent / "Dockerfile").read_text() if (HOOKS.parent / "Dockerfile").is_file() else ""
         if not dockerfile:
             dockerfile = (SOURCE.parent.parent / "build/Dockerfile").read_text() if (SOURCE.parent.parent / "build/Dockerfile").is_file() else ""
         if dockerfile:
-            self.assertIn("tw93/Waza", dockerfile)
+            self.assertIn("claude plugin marketplace add tw93/Waza", dockerfile)
+            self.assertIn('claude plugin install "$p@waza" --scope user', dockerfile)
             self.assertNotIn("tw93/Waza/skills/check", dockerfile)
-        self.assertIn("ui", self.manifest["profiles"]["frontend"]["skills"])
-        self.assertIn("check", self.manifest["profiles"]["review"]["skills"])
-        self.assertIn("health", self.manifest["profiles"]["dev"]["skills"])
+            self.assertNotIn("writing-personal", dockerfile)
+            self.assertNotIn("IceCodeNew/skills/master/agents", dockerfile)
+        expected_plugins = {
+            "feature-dev@claude-plugins-official": {"dev", "oracle", "review"},
+            "coderabbit@claude-plugins-official": {"review"},
+            "typesafe@typesafe-ai": {"dev"},
+            "waza-ui@waza": {"frontend"},
+            "waza-check@waza": {"review"},
+            "waza-health@waza": {"dev"},
+            "waza-think@waza": {"dev", "oracle"},
+            "waza-hunt@waza": {"dev", "rust", "go", "python", "frontend", "oracle"},
+            "waza-learn@waza": {"librarian"},
+            "waza-read@waza": {"librarian"},
+            "waza-write@waza": {"librarian"},
+            "document-skills@anthropic-agent-skills": {"librarian"},
+            "kami@kami": {"librarian", "frontend"},
+            "playground@claude-plugins-official": {"librarian", "frontend"},
+            "slidev@slidev-plugins": {"librarian", "frontend"},
+            "skill-creator@claude-plugins-official": {"dev"},
+        }
+        for plugin, roles in expected_plugins.items():
+            with self.subTest(plugin=plugin):
+                enabled = {
+                    name
+                    for name in self.manifest["profiles"]
+                    if self.settings(name)["enabledPlugins"].get(plugin)
+                }
+                self.assertEqual(enabled, roles)
         self.assertFalse((self.config / "commands/ui.md").exists())
 
-    def test_hookify_and_gh_cli_are_role_scoped(self):
+    def test_context_mode_remember_and_gh_cli_are_role_scoped(self):
         self.assertNotIn("session-report@claude-plugins-official", self.plugins)
         for name in self.manifest["profiles"]:
             enabled = self.settings(name)["enabledPlugins"]
-            if name == "quick":
-                self.assertFalse(
-                    enabled.get("hookify@claude-plugins-official"), name
-                )
-            else:
-                self.assertTrue(
-                    enabled.get("hookify@claude-plugins-official"), name
-                )
+            self.assertEqual(
+                bool(enabled.get("context-mode@context-mode")),
+                name != "quick",
+                name,
+            )
+            self.assertFalse(
+                enabled.get("remember@claude-plugins-official"),
+                name,
+            )
         router = json.loads((self.state / "runtime/router-settings.json").read_text())
-        self.assertTrue(router["enabledPlugins"].get("hookify@claude-plugins-official"))
-        for name in ("dev", "rust", "go", "python", "frontend", "review"):
+        self.assertTrue(router["enabledPlugins"].get("context-mode@context-mode"))
+        self.assertTrue(router["enabledPlugins"].get("remember@claude-plugins-official"))
+        self.assertFalse(router["enabledPlugins"].get("feature-dev@claude-plugins-official"))
+        for name in self.manifest["profiles"]:
             enabled = self.settings(name)["enabledPlugins"]
-            self.assertTrue(enabled.get("gh-cli@trailofbits"), name)
+            self.assertEqual(
+                bool(enabled.get("gh-cli@trailofbits")),
+                name in {"dev", "rust", "go", "python", "frontend", "review"},
+                name,
+            )
+
+    def test_http_mcp_servers_are_isolated_to_matching_profiles(self):
+        cloudflare_roles = {"dev", "frontend", "librarian"}
+        for name in self.manifest["profiles"]:
+            servers = json.loads(
+                (self.state / f"profiles/{name}/mcp.json").read_text()
+            )["mcpServers"]
+            self.assertEqual("cloudflare-docs" in servers, name in cloudflare_roles, name)
+            self.assertNotIn("sosumi", servers, name)
+            if "cloudflare-docs" in servers:
+                self.assertEqual(
+                    servers["cloudflare-docs"]["url"],
+                    "https://docs.mcp.cloudflare.com/mcp",
+                )
+        router_servers = json.loads(
+            (self.state / "runtime/router-mcp.json").read_text()
+        )["mcpServers"]
+        self.assertEqual(set(router_servers), {"fff"})
 
     def test_pure_prompt_plugins_stay_plugins(self):
         dev = self.settings("dev")["enabledPlugins"]
         for plugin in (
-            "code-simplifier@claude-plugins-official",
+            "claude-md-management@claude-plugins-official",
             "commit-commands@claude-plugins-official",
             "claude-code-setup@claude-plugins-official",
         ):
@@ -800,10 +929,16 @@ class Profiles(unittest.TestCase):
 
     def test_skills_are_enabled_only_for_their_intended_roles(self):
         expected = {
+            "i-see-n": {"dev", "rust", "go", "python", "frontend", "review", "oracle", "librarian"},
             "axiomatic-design-audit": {"dev", "review", "oracle"},
             "code-review-page": {"review"},
             "devflow": {"dev"},
-            "testing-discipline": {"dev", "rust", "go", "python", "frontend"},
+            "keel": {"dev", "oracle"},
+            "team-onboarding": {"dev", "librarian"},
+            "doc-coauthoring": {"librarian"},
+            "internal-comms": {"librarian"},
+            "website-login": {"librarian"},
+            "testing-discipline": {"dev", "rust", "go", "python", "frontend", "review"},
         }
         for skill, roles in expected.items():
             with self.subTest(skill=skill):
@@ -812,6 +947,23 @@ class Profiles(unittest.TestCase):
                     if self.settings(name)["skillOverrides"].get(skill) == "on"
                 }
                 self.assertEqual(enabled, roles)
+
+    def test_i_see_n_dual_mode_is_encoded_in_prompts(self):
+        for name in ("dev", "rust", "go", "python", "frontend", "oracle", "librarian"):
+            prompt = " ".join(
+                (self.state / f"profiles/{name}/prompt.md").read_text().split()
+            )
+            self.assertIn("i-see-n", prompt, name)
+            self.assertIn("fast", prompt, name)
+        review = " ".join(
+            (self.state / "profiles/review/prompt.md").read_text().split()
+        )
+        self.assertIn("i-see-n", review)
+        self.assertIn("fast", review)
+        self.assertIn("deep", review)
+        self.assertNotIn("modern-python@trailofbits", self.manifest["profiles"]["review"]["plugins"])
+        self.assertIn("modern-go-guidelines@goland-claude-marketplace", self.manifest["profiles"]["review"]["plugins"])
+        self.assertIn("pydantic@pydantic-skills", self.manifest["profiles"]["review"]["plugins"])
 
     def test_review_enables_the_page_renderer(self):
         plugins = self.settings("review")["enabledPlugins"]

@@ -775,6 +775,174 @@ else: sys.exit("Unsupported fixture operation: " + repr(args))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(self.denied(json.loads(result.stdout)))
 
+    def test_user_context_mode_mcp_tools_cannot_bypass_safety_hooks(self):
+        """Given context-mode execution tools / When guarded commands run / Then policies enforce and unknown tools fail closed."""
+        import re
+
+        ctx_exec = "mcp__plugin_context-mode_context-mode__ctx_execute"
+        ctx_exec_file = "mcp__plugin_context-mode_context-mode__ctx_execute_file"
+        ctx_batch = "mcp__plugin_context-mode_context-mode__ctx_batch"
+        ctx_batch_exec = "mcp__plugin_context-mode_context-mode__ctx_batch_execute"
+
+        for tool in (ctx_exec, ctx_exec_file):
+            for language in ("shell", "bash"):
+                with self.subTest(tool=tool, language=language):
+                    self.assertTrue(
+                        self.denied(
+                            self.invoke(
+                                "pre",
+                                tool_name=tool,
+                                tool_input={"language": language, "code": "rm -rf work"},
+                            )
+                        )
+                    )
+                    self.assertTrue(
+                        self.denied(
+                            self.invoke(
+                                "pre",
+                                tool_name=tool,
+                                tool_input={
+                                    "language": language,
+                                    "code": "git push origin main",
+                                },
+                            )
+                        )
+                    )
+                    self.assertTrue(
+                        self.denied(
+                            self.invoke(
+                                "merge",
+                                tool_name=tool,
+                                tool_input={
+                                    "language": language,
+                                    "code": "gh pr merge 12 -R owner/repo --squash",
+                                },
+                            )
+                        )
+                    )
+                    self.assertTrue(
+                        self.denied(
+                            self.invoke(
+                                "pre",
+                                tool_name=tool,
+                                tool_input={"language": language, "code": "vite dev"},
+                            )
+                        )
+                    )
+                    self.assertFalse(
+                        self.denied(
+                            self.invoke(
+                                "pre",
+                                tool_name=tool,
+                                tool_input={"language": language, "code": "git status"},
+                            )
+                        )
+                    )
+
+        # Multiline cd/pushd before gh pr merge must fail closed even when PR #12 is granted in cwd.
+        self.prompt("允许合并 PR #12")
+        self.assertTrue(
+            self.denied(
+                self.invoke(
+                    "merge",
+                    command="true\ncd /tmp\ngh pr merge 12",
+                )
+            )
+        )
+        self.assertTrue(
+            self.denied(
+                self.invoke(
+                    "merge",
+                    tool_name=ctx_exec,
+                    tool_input={
+                        "language": "shell",
+                        "code": "true\ncd /tmp\ngh pr merge 12",
+                    },
+                )
+            )
+        )
+
+        self.assertFalse(
+            self.denied(
+                self.invoke(
+                    "pre",
+                    tool_name=ctx_exec,
+                    tool_input={"language": "python", "code": "print(1 + 1)"},
+                )
+            )
+        )
+        self.assertTrue(
+            self.denied(
+                self.invoke(
+                    "pre",
+                    tool_name=ctx_exec,
+                    tool_input={"language": "powershell", "code": "Remove-Item x"},
+                )
+            )
+        )
+        self.assertTrue(
+            self.denied(
+                self.invoke(
+                    "pre",
+                    tool_name="mcp__plugin_context-mode_context-mode__ctx_unknown",
+                    tool_input={"code": "git status"},
+                )
+            )
+        )
+        for batch_tool, cmds in (
+            (ctx_batch, ["git status", "rm -rf work"]),
+            (ctx_batch_exec, [{"label": "s", "command": "git status"}, {"label": "d", "command": "rm -rf work"}]),
+        ):
+            self.assertTrue(
+                self.denied(
+                    self.invoke(
+                        "pre",
+                        tool_name=batch_tool,
+                        tool_input={"commands": cmds, "queries": ["status"]},
+                    )
+                ),
+                batch_tool,
+            )
+        self.assertTrue(
+            self.denied(
+                self.invoke(
+                    "pre",
+                    tool_name=ctx_batch,
+                    tool_input={
+                        "commands": ["git status", "git push origin main"],
+                        "queries": ["push"],
+                    },
+                )
+            )
+        )
+        self.assertFalse(
+            self.denied(
+                self.invoke(
+                    "pre",
+                    tool_name=ctx_batch,
+                    tool_input={
+                        "commands": ["git status", "git log -n 1"],
+                        "queries": ["log"],
+                    },
+                )
+            )
+        )
+
+        # configure-claude.py must register matchers covering Bash and all context-mode execution tools.
+        config = self.root / "matcher-config"
+        subprocess.run(
+            [PYTHON, "-E", "-s", str(HOOKS / "configure-claude.py")],
+            env={**self.env, "CLAUDE_CONFIG_DIR": str(config)},
+            check=True,
+        )
+        pre_groups = json.loads((config / "settings.json").read_text())["hooks"][
+            "PreToolUse"
+        ]
+        for group in pre_groups:
+            matcher = group["matcher"]
+            for candidate in ("Bash", ctx_exec, ctx_exec_file, ctx_batch, ctx_batch_exec):
+                self.assertIsNotNone(re.search(matcher, candidate), (matcher, candidate))
+
     def test_user_can_disable_one_role_without_disabling_other_guards(self):
         """Given independent hooks / When a role is disabled / Then other roles stay enabled."""
         env = {**self.env, "CLAUDE_CONFIG_DIR": str(self.root / "config")}
