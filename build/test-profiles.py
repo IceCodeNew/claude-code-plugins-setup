@@ -46,6 +46,21 @@ def plugin_ids() -> list[str]:
     return [item["id"] for item in json.loads(result.stdout)]
 
 
+def is_native_builtin_plugin(identifier: str) -> bool:
+    """Match ccr's boundary: Claude Code ships native `name@builtin` plugins."""
+    name, separator, source = identifier.partition("@")
+    return bool(name) and bool(separator) and source == "builtin"
+
+
+def managed_plugin_ids() -> list[str]:
+    """Installed plugin IDs ccr manages, without native builtin IDs."""
+    return [
+        identifier
+        for identifier in plugin_ids()
+        if not is_native_builtin_plugin(identifier)
+    ]
+
+
 def skill_names(manifest: dict) -> list[str]:
     names = set()
     for profile in manifest["profiles"].values():
@@ -128,7 +143,7 @@ class Profiles(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.manifest = json.loads((SOURCE / "profiles.json").read_text())
-        cls.plugins = plugin_ids()
+        cls.plugins = managed_plugin_ids()
         cls.directory = tempfile.TemporaryDirectory(prefix="ccr-profiles-")
         cls.root = Path(cls.directory.name)
         cls.home = cls.root / "home"
