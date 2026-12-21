@@ -1528,6 +1528,32 @@ class Routing(unittest.TestCase):
         self.assertEqual(conflict.returncode, 2)
         self.assertIn("does not accept --permission-mode", conflict.stderr)
 
+    def test_native_builtin_plugins_are_ignored_by_strict_refresh(self):
+        builtin = "cc-plugin-agents-md@builtin"
+        inventory = self.root / "builtin.json"
+        inventory.write_text(
+            json.dumps([{"id": p} for p in plugin_ids()] + [{"id": builtin}])
+        )
+        result = subprocess.run(
+            CCR + ["refresh", "--strict"],
+            env={**self.env, "CCR_PLUGINS_JSON": str(inventory)},
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn(builtin, result.stdout + result.stderr)
+        index = json.loads((self.state / "index.json").read_text())
+        self.assertNotIn(builtin, index["orphan_plugins"])
+        settings_files = [
+            self.state / "runtime/router-settings.json",
+            *(self.state / "profiles").glob("*/settings.json"),
+        ]
+        for settings_file in settings_files:
+            settings = json.loads(settings_file.read_text())
+            self.assertNotIn(builtin, settings["enabledPlugins"], settings_file)
+
     def test_orphan_plugin_fails_strict_refresh(self):
         inventory = self.root / "orphan.json"
         inventory.write_text(
