@@ -469,6 +469,11 @@ def copy_auth_settings(settings: dict, config: Path) -> None:
 # inventory
 
 
+def is_native_builtin_plugin(identifier: str) -> bool:
+    name, separator, source = identifier.partition("@")
+    return bool(name) and bool(separator) and source == "builtin"
+
+
 def parse_plugins_payload(payload) -> list[str]:
     if isinstance(payload, dict):
         payload = payload.get("plugins", payload.get("installed", []))
@@ -484,7 +489,11 @@ def parse_plugins_payload(payload) -> list[str]:
                 identifier = f"{item['name']}@{item['marketplace']}"
             if identifier:
                 identifiers.append(identifier)
-    return sorted(set(identifiers))
+    return sorted(
+        identifier
+        for identifier in set(identifiers)
+        if not is_native_builtin_plugin(identifier)
+    )
 
 
 def installed_plugins(

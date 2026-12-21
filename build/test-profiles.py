@@ -46,6 +46,21 @@ def plugin_ids() -> list[str]:
     return [item["id"] for item in json.loads(result.stdout)]
 
 
+def is_native_builtin_plugin(identifier: str) -> bool:
+    """Match ccr's boundary: Claude Code ships native `name@builtin` plugins."""
+    name, separator, source = identifier.partition("@")
+    return bool(name) and bool(separator) and source == "builtin"
+
+
+def managed_plugin_ids() -> list[str]:
+    """Installed plugin IDs ccr manages, without native builtin IDs."""
+    return [
+        identifier
+        for identifier in plugin_ids()
+        if not is_native_builtin_plugin(identifier)
+    ]
+
+
 def skill_names(manifest: dict) -> list[str]:
     names = set()
     for profile in manifest["profiles"].values():
@@ -128,7 +143,7 @@ class Profiles(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.manifest = json.loads((SOURCE / "profiles.json").read_text())
-        cls.plugins = plugin_ids()
+        cls.plugins = managed_plugin_ids()
         cls.directory = tempfile.TemporaryDirectory(prefix="ccr-profiles-")
         cls.root = Path(cls.directory.name)
         cls.home = cls.root / "home"
@@ -1527,6 +1542,32 @@ class Routing(unittest.TestCase):
         conflict = self.ccr("yolo", "--permission-mode", "plan", "--resume")
         self.assertEqual(conflict.returncode, 2)
         self.assertIn("does not accept --permission-mode", conflict.stderr)
+
+    def test_native_builtin_plugins_are_ignored_by_strict_refresh(self):
+        builtin = "cc-plugin-agents-md@builtin"
+        inventory = self.root / "builtin.json"
+        inventory.write_text(
+            json.dumps([{"id": p} for p in plugin_ids()] + [{"id": builtin}])
+        )
+        result = subprocess.run(
+            CCR + ["refresh", "--strict"],
+            env={**self.env, "CCR_PLUGINS_JSON": str(inventory)},
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn(builtin, result.stdout + result.stderr)
+        index = json.loads((self.state / "index.json").read_text())
+        self.assertNotIn(builtin, index["orphan_plugins"])
+        settings_files = [
+            self.state / "runtime/router-settings.json",
+            *(self.state / "profiles").glob("*/settings.json"),
+        ]
+        for settings_file in settings_files:
+            settings = json.loads(settings_file.read_text())
+            self.assertNotIn(builtin, settings["enabledPlugins"], settings_file)
 
     def test_orphan_plugin_fails_strict_refresh(self):
         inventory = self.root / "orphan.json"
