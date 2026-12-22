@@ -389,36 +389,6 @@ mise install
 EOF
 
 
-FROM mise AS fff
-RUN <<EOF
-set -euo pipefail
-# The upstream script pins the release and both Linux checksums. Review a new script before updating this pin.
-curl -fsSL https://raw.githubusercontent.com/dmtrKovalenko/fff/c188e7a8f90e4ee4aabe18f93d5869dfb4289f12/install-mcp.sh -o /tmp/install-fff.sh
-echo '510ecb5a5151ded8f08efedfc73898464a8470ed8c256853db31a19216a25546  /tmp/install-fff.sh' | sha256sum -c -
-bash /tmp/install-fff.sh
-rm /tmp/install-fff.sh
-"${HOME}/.local/bin/fff-mcp" --version
-EOF
-
-
-FROM mise AS fff-skill
-ARG FFF_SKILL_REVISION=6c2e4675ffe7635e02f5d4f9c6b4793b4863b151
-RUN <<EOF
-set -euo pipefail
-checkout=$(mktemp -d /tmp/fff-skill.XXXXXXXX)
-trap 'rm -rf "$checkout"' EXIT
-git -C "$checkout" init -q
-git -C "$checkout" fetch --depth 1 https://github.com/IceCodeNew/searching-with-fff.git "$FFF_SKILL_REVISION"
-git -C "$checkout" checkout --detach -q FETCH_HEAD
-test "$(git -C "$checkout" rev-parse HEAD)" = "$FFF_SKILL_REVISION"
-mkdir -p "${HOME}/.claude/skills" "${HOME}/.agents/skills"
-cp -R "$checkout/searching-with-fff" "${HOME}/.claude/skills/searching-with-fff"
-# Amp's adapter lives outside the generic skill directory and must not enter this image.
-test ! -e "${HOME}/.claude/skills/searching-with-fff/mcp.json"
-ln -s "${HOME}/.claude/skills/searching-with-fff" "${HOME}/.agents/skills/searching-with-fff"
-EOF
-
-
 FROM mise AS runtime
 USER root:root
 # Codex's Linux sandbox runs the first bwrap on PATH; without one it warns and falls back to
@@ -470,17 +440,12 @@ COPY --link --parents --from=opencli /./home/nonroot/.local/share/mise/installs/
 COPY --link --parents --from=codex /./home/nonroot/.local/share/mise/installs/npm-openai-codex /./home/nonroot/.config/mise/conf.d/61-codex.toml /
 COPY --link --parents --from=cf /./home/nonroot/.local/share/mise/installs/npm-cf /./home/nonroot/.config/mise/conf.d/63-cf.toml /
 COPY --link --from=claude /home/ /home/
-COPY --link --parents --from=fff /./home/nonroot/.local/bin/fff-mcp /
-COPY --link --parents --from=fff-skill \
-    /./home/nonroot/.claude/skills/searching-with-fff \
-    /./home/nonroot/.agents/skills/searching-with-fff \
-    /
 COPY --link --chmod=755 build/entrypoint.sh /
 # ccr profiles are generated from the manifest at build time and refreshed on
 # startup, so a persisted home can pick up new plugins and skills.
 COPY --link build/profiles/ /opt/cc-router/
 COPY --link --chmod=755 build/ccr/ccr.py /usr/local/bin/ccr
-# No user-scope MCP defaults: standalone MCP servers (fff, cloudflare-docs)
+# No user-scope MCP defaults: standalone MCP servers (such as cloudflare-docs)
 # are loaded per profile through --mcp-config, so unrelated sessions do not inherit them.
 COPY --link <<'MCP' /usr/local/share/claude-dev/mcp.json
 {"mcpServers":{}}
@@ -517,7 +482,7 @@ ENTRYPOINT [ "catatonit", "-g", "--", "/entrypoint.sh" ]
 # CI builds this target before pushing, so the checks run inside BuildKit on the image it is
 # about to push, without loading or pulling it. It adds nothing to the default target below.
 FROM final AS smoke
-COPY --link --chmod=644 build/test-fff.py build/test-mcp-bootstrap.py build/test-entire.py build/test-safety-hooks.py build/test-profiles.py build/entrypoint.sh /tmp/
+COPY --link --chmod=644 build/test-mcp-bootstrap.py build/test-entire.py build/test-safety-hooks.py build/test-profiles.py build/entrypoint.sh /tmp/
 RUN <<EOF
 set -euo pipefail
 claude --version
@@ -560,7 +525,7 @@ for p in writing-tech writing-en writing-ja writing-zh; do
         'any(.[]; .id == $id and .scope == "user" and (.enabled | not) and ((.errors // []) | length == 0))' \
         <<< "$plugins" >/dev/null
 done
-fff-mcp --version
+ripwire --version
 trash-put --version
 CLAUDE_HOOKS_DIR=/opt/claude-safety/hooks CLAUDE_DEV_BASHRC="${HOME}/.bashrc" python3 -B /tmp/test-safety-hooks.py
 command -v git-remote-entire
@@ -586,8 +551,10 @@ jq -e '.enabledPlugins["writing-tech@elements-of-style"] == false' "${HOME}/.loc
 jq -e '.skillOverrides["ux-writing"] == "on" and .skillOverrides["better-readme"] == "on" and .skillOverrides["i-see-n"] == "on"' "${HOME}/.local/state/cc-router/profiles/librarian/settings.json"
 jq -e '.skillOverrides["i-see-n"] == "on"' "${HOME}/.local/state/cc-router/profiles/dev/settings.json"
 jq -e '.skillOverrides["i-see-n"] == "on"' "${HOME}/.local/state/cc-router/profiles/review/settings.json"
-jq -e '.mcpServers | has("fff") and has("cloudflare-docs") and (has("sosumi") | not)' "${HOME}/.local/state/cc-router/profiles/librarian/mcp.json"
-jq -e '.mcpServers | has("fff") and has("cloudflare-docs")' "${HOME}/.local/state/cc-router/profiles/dev/mcp.json"
+jq -e '.skillOverrides["ripwire-orient"] == "on"' "${HOME}/.local/state/cc-router/profiles/dev/settings.json"
+jq -e '.skillOverrides["ripwire-orient"] == "on"' "${HOME}/.local/state/cc-router/profiles/rust/settings.json"
+jq -e '.mcpServers | (has("fff") | not) and has("cloudflare-docs") and (has("sosumi") | not)' "${HOME}/.local/state/cc-router/profiles/librarian/mcp.json"
+jq -e '.mcpServers | (has("fff") | not) and has("cloudflare-docs")' "${HOME}/.local/state/cc-router/profiles/dev/mcp.json"
 jq -e '.enabledPlugins["nowledge-mem@nowledge-community"] == true and .enabledPlugins["cloudflare@claude-plugins-official"] == true and .enabledPlugins["telegram@claude-plugins-official"] == true and .enabledPlugins["context-mode@context-mode"] == true and .enabledPlugins["fp-check@trailofbits"] == false' "${HOME}/.local/state/cc-router/runtime/router-settings.json"
 jq -e '.enabledPlugins["rust-review@trailofbits"] == true' "${HOME}/.local/state/cc-router/profiles/review/settings.json"
 jq -e '.enabledPlugins["rust-review@trailofbits"] == false' "${HOME}/.local/state/cc-router/profiles/rust/settings.json"
@@ -631,12 +598,10 @@ jq -e '.skillOverrides["how-to-read-code"] == "on"' "${HOME}/.local/state/cc-rou
 jq -e '.skillOverrides["how-to-read-code"] == "off"' "${HOME}/.local/state/cc-router/profiles/librarian/settings.json"
 command -v oxlint
 command -v oxfmt
-python3 -B /tmp/test-fff.py
-test -r "${HOME}/.claude/skills/searching-with-fff/SKILL.md"
-test -r "${HOME}/.claude/skills/searching-with-fff/routing.md"
-test ! -e "${HOME}/.claude/skills/searching-with-fff/mcp.json"
-test ! -e "${HOME}/.claude/skills/searching-with-fff/amp"
-test "$(readlink "${HOME}/.agents/skills/searching-with-fff")" = "${HOME}/.claude/skills/searching-with-fff"
+test ! -e "${HOME}/.local/bin/fff-mcp"
+test ! -e "${HOME}/.claude/skills/searching-with-fff"
+test -r "${HOME}/.claude/skills/ripwire-orient/SKILL.md"
+test -r "${HOME}/.agents/skills/ripwire-orient/SKILL.md"
 test -r "${HOME}/.claude/skills/better-readme/SKILL.md"
 test -r "${HOME}/.claude/skills/better-readme/references/art-of-readme.md"
 test "$(readlink "${HOME}/.agents/skills/better-readme")" = "${HOME}/.claude/skills/better-readme"

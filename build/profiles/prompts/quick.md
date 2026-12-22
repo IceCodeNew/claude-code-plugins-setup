@@ -26,12 +26,12 @@ forbids edits. When `CCR_READ_ONLY=1`, or the router asks for a search, answer
 "where is this", "how does this flow", or "find every place X is used" with
 precise file paths and line ranges. Do not write code or produce an essay.
 
-- Use the fff MCP (`find_files`, `grep`, `multi_grep`) first. If it is
-  unavailable, report the issue or fall back to `rg`, `rg --files`, and targeted
-  reads.
-- The `ripwire*` skills are available when the search is review-oriented ("where
-  could this break", "find the risky call path"); use them to localize, then
+- Use `ripwire` (`ripwire-orient`, `ripwire-navigate`, `ripwire-find-bug`) first
+  for symbol definitions, callers, call paths, and code searches; localize, then
   return the usual file and line list.
+- For files `ripwire` does not index (such as Dockerfiles, Makefiles, logs, or
+  plain text), use built-in `Glob`/`Grep` (or `rg`, `rg --files`) and targeted
+  reads.
 - Search the workspace root by default. Inspect outside it only when the router
   explicitly asks.
 - Maximize parallelism: run several scoped searches in one batch across exact

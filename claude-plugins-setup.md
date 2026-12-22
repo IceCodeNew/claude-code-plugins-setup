@@ -206,7 +206,7 @@ done
 bash ~/.local/share/mise/installs/github-redhat-et-ripwire/latest/skills/install.sh
 ```
 
-升级 `ripwire` 后重新执行同一命令即可同步新增或移除的技能链接。
+升级 `ripwire` 后重新执行同一命令即可同步新增或移除的技能链接。全部 9 个角色启用 `ripwire*` 技能做代码地图、符号调用链与影响面分析；未被 `ripwire` 索引的文件（如 Dockerfile、Makefile、纯文本）直接使用 Claude Code 内置 `Glob`/`Grep`。
 
 ### 4.3 其余技能（openskills）
 
@@ -273,33 +273,9 @@ gh extension install github/gh-stack
 )
 ```
 
-### 4.4 fff MCP 与搜索技能
+### 4.4 独立 MCP 配置
 
-安装固定提交与 SHA256 校验的 [fff](https://github.com/dmtrKovalenko/fff) MCP（v0.11.0 静态 musl）和 [searching-with-fff](https://github.com/IceCodeNew/searching-with-fff) 技能：
-
-```bash
-(
-  set -euo pipefail
-  installer=$(mktemp "${TMPDIR:-/tmp}/install-fff.XXXXXXXX.sh")
-  trap 'rm -f "$installer"' EXIT
-  curl -fsSL https://raw.githubusercontent.com/dmtrKovalenko/fff/c188e7a8f90e4ee4aabe18f93d5869dfb4289f12/install-mcp.sh -o "$installer"
-  printf '%s  %s\n' 510ecb5a5151ded8f08efedfc73898464a8470ed8c256853db31a19216a25546 "$installer" | sha256sum -c -
-  bash "$installer"
-)
-"$HOME/.local/bin/fff-mcp" --version
-
-(
-  set -euo pipefail
-  checkout=$(mktemp -d "${TMPDIR:-/tmp}/fff-skill.XXXXXXXX")
-  trap 'rm -rf "$checkout"' EXIT
-  git -C "$checkout" init -q
-  git -C "$checkout" fetch --depth 1 https://github.com/IceCodeNew/searching-with-fff.git 6c2e4675ffe7635e02f5d4f9c6b4793b4863b151
-  git -C "$checkout" checkout --detach -q FETCH_HEAD
-  openskills install "$checkout/searching-with-fff" -g -y
-)
-```
-
-`fff` 不注册到 user scope，由 `ccr refresh` 从 [profiles.json](build/profiles/profiles.json) 写入各角色与 router 的 `mcp.json`（连同 `cloudflare-docs`）；若持久 home 存在旧 user-scope 注册，运行 `claude mcp remove --scope user fff` 清理。`fff` 以启动目录所在 worktree 根为搜索范围；跳过镜像默认 MCP 项可设 `CLAUDE_DEV_SKIP_MCP="fff"`。
+`cloudflare-docs` 由 `ccr refresh` 从 [profiles.json](build/profiles/profiles.json) 写入 `dev`、`frontend`、`librarian` 的 `mcp.json`，不注册到 user scope；持久化 home 若残留旧的 user-scope `fff` 注册或 `searching-with-fff` 技能，可执行 `claude mcp remove --scope user fff` 与 `openskills remove searching-with-fff` 清理。跳过镜像级默认 MCP 项可设 `CLAUDE_DEV_SKIP_MCP`。
 
 ### 4.5 Entire CLI 与官方技能
 
@@ -399,11 +375,11 @@ for c in perl jq gh node bun nmem firecrawl coderabbit cf \
 done
 python -c 'import yaml; print("pyyaml ok")'
 node -e 'import("node:sqlite")' && echo "node:sqlite ok"
-"$HOME/.local/bin/fff-mcp" --version
+ripwire --version
 gh stack --help | head -1
 ccr profiles && ccr doctor --strict
 ```
 
-启动 `ccr` 后在会话内检查 `/mcp`（含 `fff`、`context-mode`）、`/hooks`、`/plugin`、`/skills`；用 `ccr spawn --profile dev --tier easy --name verify --prompt-file -` 检查子会话中 `fff`、`block-rm`..`post-edit-check` 与 `/feature`。
+启动 `ccr` 后在会话内检查 `/mcp`（含 `context-mode` 等插件 MCP）、`/hooks`、`/plugin`、`/skills`；用 `ccr spawn --profile dev --tier easy --name verify --prompt-file -` 检查子会话中 `cloudflare-docs`、`ripwire-*` 技能、`block-rm`..`post-edit-check` 与 `/feature`。
 
 仓库测试与镜像 smoke 验收见 [CONTRIBUTING.md](CONTRIBUTING.md)。
