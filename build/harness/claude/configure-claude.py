@@ -22,61 +22,52 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--enable", nargs="+", choices=ROLES)
     parser.add_argument("--disable", nargs="+", choices=ROLES)
+    parser.add_argument("--uninstall", action="store_true")
     args = parser.parse_args()
     directory = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
-    directory.mkdir(parents=True, exist_ok=True)
     path = directory / "settings.json"
+    if args.uninstall and not path.exists():
+        return
+    directory.mkdir(parents=True, exist_ok=True)
     data = json.loads(path.read_text()) if path.exists() else {}
     original = json.dumps(data, sort_keys=True)
-    hooks = data.setdefault("hooks", {})
-    env = data.setdefault("env", {})
-    root = Path(__file__).resolve().parent
-    scripts = {
-        str(root / (name + extension)) for name in ROLES for extension in (".py", ".sh")
-    }
+    hooks, env = data.setdefault("hooks", {}), data.setdefault("env", {})
+    root = Path(__file__).resolve().parents[2] / "hooks"
+    scripts = {str(root / (name + ext)) for name in ROLES for ext in (".py", ".sh")}
     for entries in hooks.values():
         for entry in entries:
             entry["hooks"] = [
-                hook
-                for hook in entry.get("hooks", [])
-                if not (
-                    hook.get("args", [])[:2] == ["-E", "-s"]
-                    and hook.get("args", [""])[-1] in scripts
-                )
-                and not (
-                    hook.get("command") == "sh"
-                    and hook.get("args", [])[:1]
-                    and hook["args"][0] in scripts
-                )
+                h for h in entry.get("hooks", [])
+                if not (h.get("args", [])[:2] == ["-E", "-s"] and h.get("args", [""])[-1] in scripts)
+                and not (h.get("command") == "sh" and h.get("args", [])[:1] and h["args"][0] in scripts)
             ]
         entries[:] = [entry for entry in entries if entry.get("hooks")]
     for role, (event, matcher) in ROLES.items():
         key = "CLAUDE_DEV_HOOK_" + role.upper().replace("-", "_")
-        if role in (args.disable or []):
+        if args.uninstall:
+            env.pop(key, None)
+            continue
+        if role in (args.disable or ()):
             env[key] = "0"
-        if role in (args.enable or []):
+        if role in (args.enable or ()):
             env[key] = "1"
         if env.get(key, os.environ.get(key)) == "0":
             continue
         targets: list[tuple[str, str | None]] = [(event, matcher)]
         if role == "protected-branches":
             targets.append(("UserPromptSubmit", None))
-        for event, matcher in targets:
+        for ev, match in targets:
             group = {
-                "matcher": matcher,
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": sys.executable,
-                        "args": ["-E", "-s", str(root / (role + ".py"))],
-                        "timeout": 30,
-                        "onFailure": "block",
-                    }
-                ],
+                "hooks": [{"type": "command", "command": sys.executable, "args": ["-E", "-s", str(root / f"{role}.py")], "timeout": 30, "onFailure": "block"}]
             }
-            if matcher is None:
-                group.pop("matcher")
-            hooks.setdefault(event, []).append(group)
+            if match is not None:
+                group["matcher"] = match
+            hooks.setdefault(ev, []).append(group)
+    if args.uninstall:
+        data["hooks"] = {ev: entries for ev, entries in hooks.items() if entries}
+        for section in ("hooks", "env"):
+            if not data[section]:
+                del data[section]
     if json.dumps(data, sort_keys=True) == original:
         return
     with tempfile.NamedTemporaryFile(mode="w", dir=directory, delete=False) as temp:

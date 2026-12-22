@@ -29,7 +29,7 @@ if ! init_mcp /usr/local/share/claude-dev/mcp.json; then
     echo 'Warning: MCP bootstrap failed; repair the Claude configuration and run /entrypoint.sh --init-mcp.' >&2
 fi
 
-/usr/bin/python3.13 -E -s /opt/claude-safety/hooks/configure-claude.py
+/usr/bin/python3.13 -E -s /opt/claude-safety/harness/claude/configure-claude.py
 # Regenerate ccr profile settings after plugin/skill updates in a persisted home.
 if ! ccr refresh; then
     echo 'Warning: ccr profile refresh failed; run `ccr refresh --strict` and `ccr doctor`.' >&2

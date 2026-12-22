@@ -584,7 +584,7 @@ class Profiles(unittest.TestCase):
             loader=importlib.machinery.SourceFileLoader("ccr_mod", str(ccr_path)),
         )
         cfg_spec = importlib.util.spec_from_file_location(
-            "cfg_mod", HOOKS / "configure-claude.py"
+            "cfg_mod", HOOKS.parent / "harness/claude/configure-claude.py"
         )
         assert ccr_spec and ccr_spec.loader and cfg_spec and cfg_spec.loader
         ccr_mod = importlib.util.module_from_spec(ccr_spec)
