@@ -600,14 +600,14 @@ ENTIRE_TELEMETRY_OPTOUT=1 entire enable --agent claude-code --local \
 | `protected-branches.py` | 统一检查 `Bash`、`context-mode` 和 GitHub MCP 的 push、PR 合并及指定 PR 的会话授权 | 工具执行前、用户提交消息 |
 | `require-tmux.py` | 要求通过 `Bash` 或 `context-mode` 启动的 dev server 运行在 tmux 中 | 工具执行前 |
 | `post-edit-check.py` | 编辑后文件级诊断 | 写入或编辑后 |
-| `configure-claude.py` | 只配置 Claude Code 的 hook 注册及启停 | 手动执行或镜像启动 |
+| [`configure-claude.py`](build/harness/claude/configure-claude.py) | 位于 `build/harness/claude`，只配置 Claude Code 的 hook 注册及启停 | 手动执行或镜像启动 |
 
-镜像在 Dockerfile 的 `venv` 阶段统一安装 Python 依赖。hooks 复用 `/usr/bin/python3.13`，只向其本地依赖目录补充 `bashlex`；脚本放在 `/opt/claude-safety/hooks`，不创建 hooks 专用 venv。解释器、依赖和脚本都不受 home 卷覆盖，并自动注册 Claude Code hooks。手动安装在本仓库根目录执行，checkout 需长期保留：
+镜像在 Dockerfile 的 `venv` 阶段统一安装 Python 依赖。hooks 复用 `/usr/bin/python3.13`，只向其本地依赖目录补充 `bashlex`；脚本放在 `/opt/claude-safety/hooks`，注册器放在 `/opt/claude-safety/harness/claude`，不创建 hooks 专用 venv。解释器、依赖和脚本都不受 home 卷覆盖，并自动注册 Claude Code hooks。手动安装在本仓库根目录执行，checkout 需长期保留：
 
 ```bash
 uv venv --python 3.13 "$HOME/.local/share/claude-hooks-venv"
 uv pip install --python "$HOME/.local/share/claude-hooks-venv/bin/python" 'bashlex==0.18'
-"$HOME/.local/share/claude-hooks-venv/bin/python" -E -s build/hooks/configure-claude.py
+"$HOME/.local/share/claude-hooks-venv/bin/python" -E -s build/harness/claude/configure-claude.py
 ```
 
 注册器使用当前 Python 解释器的绝对路径注册各脚本，不需要为 hook 增加 shell 启动层。`-E -s` 忽略 Python 环境变量和用户级 site-packages，并允许从同一可信 hooks 目录加载 `_hook_common.py`；不要把不可信文件放入该目录。Python 3.13 是镜像验证使用的版本。
@@ -626,17 +626,17 @@ printf '%s\n' '{"tool_name":"Bash","tool_input":{"command":"rm -- example"},"per
 在镜像中配置所有默认 hooks：
 
 ```bash
-/usr/bin/python3.13 -E -s /opt/claude-safety/hooks/configure-claude.py
+/usr/bin/python3.13 -E -s /opt/claude-safety/harness/claude/configure-claude.py
 ```
 
 仅关闭或重新启用编辑后检查：
 
 ```bash
-/usr/bin/python3.13 -E -s /opt/claude-safety/hooks/configure-claude.py --disable post-edit-check
-/usr/bin/python3.13 -E -s /opt/claude-safety/hooks/configure-claude.py --enable post-edit-check
+/usr/bin/python3.13 -E -s /opt/claude-safety/harness/claude/configure-claude.py --disable post-edit-check
+/usr/bin/python3.13 -E -s /opt/claude-safety/harness/claude/configure-claude.py --enable post-edit-check
 ```
 
-手动安装使用已安装 `bashlex` 的 Python 解释器，并把脚本路径换成 checkout 中的 `build/hooks/configure-claude.py`。可列出多个职责名称：`block-rm`、`protected-branches`、`require-tmux`、`post-edit-check`。选择保存在用户 `settings.json`；初始化不重新启用已关闭项，并保留其他用户 hooks。`/hooks` 可查看独立注册，修改后重启会话。
+手动安装使用已安装 `bashlex` 的 Python 解释器，并把脚本路径换成 checkout 中的 `build/harness/claude/configure-claude.py`。可列出多个职责名称：`block-rm`、`protected-branches`、`require-tmux`、`post-edit-check`。选择保存在用户 `settings.json`；初始化不重新启用已关闭项，并保留其他用户 hooks。`/hooks` 可查看独立注册，修改后重启会话。
 
 `configure-claude.py` 只维护 plain `claude` 的 user-scope 注册。`ccr` 的专业配置不读取用户 settings；`ccr refresh` 读取同样的 `CLAUDE_DEV_HOOK_*` 选择，把启用中的 hook 写进每个配置的 `settings.json`。关闭 `post-edit-check` 后重新运行 `ccr refresh` 即可在所有配置生效。
 

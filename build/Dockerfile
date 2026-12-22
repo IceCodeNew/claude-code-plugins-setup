@@ -430,6 +430,7 @@ USER nonroot:nonroot
 FROM runtime AS final
 COPY --link --from=venv /tmp/runtime-python-deps/ /usr/local/lib/python3.13/dist-packages/
 COPY --link --chmod=755 build/hooks/ /opt/claude-safety/hooks/
+COPY --link --chmod=755 build/harness/ /opt/claude-safety/harness/
 ENV ENTIRE_TELEMETRY_OPTOUT=1
 COPY --link --from=ghcr.io/astral-sh/ruff:0.16.9@sha256:fd4a00e8f586c07495822a1c93702737b9a98d826b76d460caa514df7794f259 /ruff /usr/local/bin/
 COPY --link --from=ghcr.io/astral-sh/ty:0.0.84@sha256:bfbe9542ee3a7b7c644f0b470cf1bd99543a7598aeb9e539ef121f9a9b7b2784 /ty /usr/local/bin/
@@ -498,7 +499,7 @@ _.python.venv = { path = "{{ env.HOME }}/.local/share/claude-plugins-venv", crea
 GITHUB_PERSONAL_ACCESS_TOKEN = "{{ exec(command='for g in $HOME/.local/share/mise/installs/gh/latest/*/bin/gh; do $g auth token 2>/dev/null || true; done') }}"
 CONFIG
 mise reshim
-/usr/bin/python3.13 -E -s /opt/claude-safety/hooks/configure-claude.py
+/usr/bin/python3.13 -E -s /opt/claude-safety/harness/claude/configure-claude.py
 /entrypoint.sh --init-mcp
 mkdir -p "${HOME}/.codex"
 ln -s "${HOME}/.claude/CLAUDE.md" "${HOME}/.codex/AGENTS.md"

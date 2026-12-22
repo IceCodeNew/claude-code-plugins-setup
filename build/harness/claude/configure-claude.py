@@ -30,7 +30,7 @@ def main():
     original = json.dumps(data, sort_keys=True)
     hooks = data.setdefault("hooks", {})
     env = data.setdefault("env", {})
-    root = Path(__file__).resolve().parent
+    root = Path(__file__).resolve().parents[2] / "hooks"
     scripts = {
         str(root / (name + extension)) for name in ROLES for extension in (".py", ".sh")
     }

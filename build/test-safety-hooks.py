@@ -3,6 +3,7 @@
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -10,6 +11,7 @@ from pathlib import Path
 
 PYTHON = os.environ.get("CLAUDE_HOOK_PYTHON", "/usr/bin/python3.13")
 HOOKS = Path(os.environ.get("CLAUDE_HOOKS_DIR", Path(__file__).with_name("hooks")))
+CONFIGURE = HOOKS.parent / "harness/claude/configure-claude.py"
 
 
 class UserSafety(unittest.TestCase):
@@ -334,7 +336,7 @@ else: sys.exit("Unsupported fixture operation: "+repr(args))
         path.write_text(json.dumps(existing))
         for _ in range(2):
             subprocess.run(
-                [PYTHON, "-E", "-s", str(HOOKS / "configure-claude.py")],
+                [PYTHON, "-E", "-s", str(CONFIGURE)],
                 env=self.env,
                 check=True,
             )
@@ -716,7 +718,7 @@ else: sys.exit("Unsupported fixture operation: " + repr(args))
                 PYTHON,
                 "-E",
                 "-s",
-                str(HOOKS / "configure-claude.py"),
+                str(CONFIGURE),
                 "--disable",
                 "post-edit-check",
             ],
@@ -745,14 +747,14 @@ else: sys.exit("Unsupported fixture operation: " + repr(args))
 
     def test_user_hook_checkout_path_is_not_shell_syntax(self):
         """Given a copied checkout with spaces and punctuation / When registered / Then the exact script runs."""
-        import shutil
-
-        directory = self.root / "copied hooks;literal"
+        checkout = self.root / "copied hooks;literal"
+        directory = checkout / "hooks"
         shutil.copytree(HOOKS, directory)
+        shutil.copytree(CONFIGURE.parents[1], checkout / "harness")
         config = self.root / "copy-config"
         env = {**self.env, "CLAUDE_CONFIG_DIR": str(config)}
         subprocess.run(
-            [PYTHON, "-E", "-s", str(directory / "configure-claude.py")],
+            [PYTHON, "-E", "-s", str(checkout / "harness/claude/configure-claude.py")],
             env=env,
             check=True,
         )
@@ -931,7 +933,7 @@ else: sys.exit("Unsupported fixture operation: " + repr(args))
         # configure-claude.py must register matchers covering Bash and all context-mode execution tools.
         config = self.root / "matcher-config"
         subprocess.run(
-            [PYTHON, "-E", "-s", str(HOOKS / "configure-claude.py")],
+            [PYTHON, "-E", "-s", str(CONFIGURE)],
             env={**self.env, "CLAUDE_CONFIG_DIR": str(config)},
             check=True,
         )
@@ -946,7 +948,7 @@ else: sys.exit("Unsupported fixture operation: " + repr(args))
     def test_user_can_disable_one_role_without_disabling_other_guards(self):
         """Given independent hooks / When a role is disabled / Then other roles stay enabled."""
         env = {**self.env, "CLAUDE_CONFIG_DIR": str(self.root / "config")}
-        command = [PYTHON, "-E", "-s", str(HOOKS / "configure-claude.py")]
+        command = [PYTHON, "-E", "-s", str(CONFIGURE)]
         result = subprocess.run(
             [*command, "--disable", "require-tmux", "post-edit-check"],
             env=env,
