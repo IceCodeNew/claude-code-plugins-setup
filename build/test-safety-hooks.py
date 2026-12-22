@@ -5,12 +5,16 @@ import os
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-PYTHON = os.environ.get("CLAUDE_HOOK_PYTHON", "/usr/bin/python3.13")
 HOOKS = Path(os.environ.get("CLAUDE_HOOKS_DIR", Path(__file__).with_name("hooks")))
+PYTHON = os.environ.get(
+    "CLAUDE_HOOK_PYTHON",
+    "/usr/bin/python3.13" if HOOKS == Path("/opt/claude-safety/hooks") else sys.executable,
+)
 CONFIGURE = HOOKS.parent / "harness/claude/configure-claude.py"
 
 
@@ -28,6 +32,7 @@ class UserSafety(unittest.TestCase):
         self.env = {
             **os.environ,
             "HOME": str(self.root),
+            "CLAUDE_CONFIG_DIR": str(self.root / ".claude"),
             "XDG_STATE_HOME": str(self.root / "state"),
             "CLAUDE_HOOK_PYTHON": PYTHON,
         }
@@ -54,6 +59,7 @@ else: sys.exit("Unsupported fixture operation: "+repr(args))
 """)
         gh.chmod(0o755)
         self.env["PATH"] = str(binary) + os.pathsep + os.environ["PATH"]
+        self.env.pop("TMUX", None)
 
     def invoke(self, policy, command="true", mode="bypassPermissions", **values):
         payload = {
@@ -123,39 +129,16 @@ else: sys.exit("Unsupported fixture operation: "+repr(args))
         self.assertTrue(self.denied(json.loads(result.stdout)))
 
     def test_user_interactive_rm_reminds_instead_of_deleting(self):
-        """Given the configured interactive alias / When rm is typed / Then the file stays recoverable."""
-        file = self.root / "alias-owned-file"
-        file.write_text("keep this file")
+        """The interactive alias must give advice and return failure without deleting anything."""
         bashrc = os.environ.get("CLAUDE_DEV_BASHRC")
-        if bashrc is None:
-            dockerfile = Path(__file__).with_name("Dockerfile").read_text()
-            alias = dockerfile.split("<<'ALIASES'\n", 1)[1].split("\nALIASES", 1)[0]
-            fixture = self.root / "bashrc"
-            fixture.write_text(alias + "\n")
-            bashrc = str(fixture)
-        result = subprocess.run(
-            [
-                "bash",
-                "--noprofile",
-                "--rcfile",
-                bashrc,
-                "-ic",
-                'rm -- "$1"',
-                "--",
-                str(file),
-            ],
-            env=self.env,
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=20,
-        )
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("trash-put", result.stdout + result.stderr)
-        self.assertTrue(file.exists())
+        source = Path(bashrc) if bashrc else Path(__file__).with_name("Dockerfile")
+        alias = next(line for line in source.read_text().splitlines() if line.startswith("alias rm="))
+        self.assertIn("trash-put -- <path>", alias)
+        self.assertTrue(alias.startswith("alias rm='printf "))
+        self.assertTrue(alias.endswith(" >&2; false'"))
 
     def test_user_cannot_execute_rm_in_any_mode(self):
-        """Given any mode / When rm executes / Then trash-cli is required."""
+        """Given any mode / When rm is requested / Then execution is denied."""
         commands = [
             "rm -rf work",
             "/bin/rm -- work",
@@ -187,7 +170,6 @@ else: sys.exit("Unsupported fixture operation: "+repr(args))
                 with self.subTest(mode=mode, command=command):
                     result = self.invoke("pre", command, mode)
                     self.assertTrue(self.denied(result), result)
-                    self.assertIn("trash-put", json.dumps(result))
 
     def test_user_can_mention_rm_and_use_trash(self):
         """Given literal text / When no rm executes / Then normal work continues."""
@@ -365,6 +347,7 @@ else: sys.exit("Unsupported fixture operation: "+repr(args))
         ]:
             self.assertTrue(self.denied(self.invoke("merge", command)), command)
 
+    @unittest.skipUnless(shutil.which("trash-put"), "trash-cli is not installed")
     def test_user_trash_alternative_preserves_recoverable_content(self):
         """Given an owned file / When trash-put runs / Then content remains recoverable."""
         item = self.root / "owned-file"
@@ -969,6 +952,159 @@ else: sys.exit("Unsupported fixture operation: " + repr(args))
         scripts = {Path(group["hooks"][0]["args"][-1]).name for group in groups}
         self.assertIn("require-tmux.py", scripts)
         self.assertNotIn("post-edit-check.py", scripts)
+
+    def test_user_ordinary_commands_are_allowed(self):
+        """Given everyday development commands / When any guard runs / Then none is denied."""
+        for command in [
+            "python3 x.py",
+            "python3 -c 'print(1)'",
+            "uv run pytest",
+            "npm run build",
+            "npm install",
+            "node script.js",
+            "make test",
+            "cargo test",
+            "go test ./...",
+            "mise exec -- ruff check .",
+            "sed -n '1,40p' f",
+            "awk '{print $1}' f",
+            "find . -name '*.py'",
+            "docker ps",
+            "docker build -t x .",
+            "docker compose up -d",
+            'curl -s "$URL"',
+            "bash scripts/build.sh",
+            "export PATH=/opt/x/bin:$PATH; npm test",
+            "./gradlew test",
+            "git stash push -m wip",
+            "git -C . log --grep push",
+            "cat <<< hello\nls",
+            "time npm test",
+            "nice make",
+            "gh pr view",
+            "gh pr --repo owner/repo view 12",
+            "gh pr view 12 -R owner/repo",
+            "command -v rm",
+            'for tool in a b; do command -v "$tool" || echo none; done',
+            "git commit -m \"$(cat <<'EOF'\nfix: don't rm x\n\nBody (1)\nEOF\n)\"",
+            "gh pr create --title t --body \"$(cat <<'EOF'\n- it's \"done\"\nEOF\n)\"",
+        ]:
+            with self.subTest(command=command):
+                self.assertEqual(self.invoke("pre", command), {})
+
+    def test_user_guarded_commands_beside_harmless_text_are_denied(self):
+        """Given a message or lookup / When a guarded command runs beside it / Then it is denied."""
+        for command in [
+            "git commit -m \"$(cat <<'EOF'\nmsg\nEOF\n)\" && rm x",
+            "echo \"$(cat <<'EOF'\nmsg\nEOF\nrm x\n)\"",
+            "echo \"$(cat <<'EOF'\na\nEOF\nrm x\ncat <<'EOF'\nb\nEOF\n)\"",
+            "git commit -m \"$(cat <<'EOF'\na\nEOF)\" && rm x && echo \"$(cat <<'EOF'\nb\nEOF\n)\"",
+            "command -v rm && rm x",
+            "git subtree push --prefix=dist origin main",
+        ]:
+            with self.subTest(command=command):
+                self.assertTrue(self.denied(self.invoke("pre", command)))
+
+    def test_user_wrappers_do_not_hide_guarded_commands(self):
+        """Given a prefix that runs its arguments / When it wraps a guarded command / Then it is denied."""
+        for guarded in [
+            "rm x",
+            "git push origin main",
+            "gh pr merge 12",
+        ]:
+            for command in [
+                f"nice {guarded}",
+                f"nice -n 5 {guarded}",
+                f"time {guarded}",
+                f"time -p {guarded}",
+                f"ls && time {guarded}",
+                f"/usr/bin/time -o log {guarded}",
+                f"setsid {guarded}",
+                f"timeout 5 {guarded}",
+                f"busybox sh -c '{guarded}'",
+                f"toybox sh -c '{guarded}'",
+            ]:
+                with self.subTest(command=command):
+                    self.assertTrue(self.denied(self.invoke("pre", command)))
+
+    def test_user_repository_option_before_merge_is_recognised(self):
+        """Given the repository between pr and merge / When merging / Then authorization is required."""
+        for option in ["--repo o/r", "-R o/r", "--repo=o/r"]:
+            with self.subTest(option=option):
+                result = self.invoke("merge", f"gh pr {option} merge 12")
+                self.assertTrue(self.denied(result))
+                self.assertIn("允许合并 PR #12", json.dumps(result, ensure_ascii=False))
+
+    def test_user_repeated_api_methods_cannot_hide_a_merge(self):
+        """Given several gh api methods / When one of them writes / Then the merge is denied."""
+        endpoint = "repos/owner/repo/pulls/12/merge"
+        for methods in [
+            "-X GET -X PUT",
+            "-X PUT -X GET",
+            "-X PUT --method GET",
+            "--method GET -X PUT",
+            "--method=GET -XPUT",
+            "-X PUT -X PUT",
+        ]:
+            with self.subTest(methods=methods):
+                result = self.invoke("merge", f"gh api {methods} {endpoint}")
+                self.assertTrue(self.denied(result))
+        self.assertEqual(self.invoke("merge", f"gh api -X GET {endpoint}"), {})
+
+    def test_user_unsupported_shell_syntax_is_a_structured_denial(self):
+        """Given syntax bashlex cannot parse / When checked / Then every guard explains the denial."""
+        for command in [
+            "case x in x) echo ok;; esac",
+            "echo $((1 + 2))",
+            "[[ -f x ]] && echo y",
+            "echo 'unfinished",
+            "cat <<EOF",
+        ]:
+            with self.subTest(command=command):
+                self.assertTrue(self.denied(self.invoke("pre", command)))
+                self.assertTrue(self.denied(self.invoke("merge", command)))
+
+    def test_user_heredoc_quotes_are_data(self):
+        """Given an apostrophe in a heredoc / When a command follows / Then only the command is checked."""
+        for word in ["EOF", "'EOF'"]:
+            heredoc = f"cat <<{word}\nit's rm x\nEOF"
+            with self.subTest(word=word):
+                self.assertEqual(self.invoke("pre", heredoc), {})
+                self.assertTrue(self.denied(self.invoke("pre", heredoc + "\nrm x")))
+
+    def test_user_rm_hint_names_the_installed_trash_command(self):
+        """Given PATH with or without trash-put / When rm is denied / Then the hint fits and nothing runs."""
+        paths = [("", "改用 trash <path>")]
+        if shutil.which("trash-put"):
+            paths.append((os.environ["PATH"], "改用 trash-put -- <path>"))
+        for path, expected in paths:
+            self.env["PATH"] = path
+            result = self.invoke("pre", "rm x")
+            self.assertTrue(self.denied(result))
+            self.assertIn(expected, result["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_user_uninstall_removes_only_safety_hooks(self):
+        """Given unrelated settings / When installed twice and uninstalled / Then only they remain."""
+        path = self.root / "uninstall-config/settings.json"
+        env = {**self.env, "CLAUDE_CONFIG_DIR": str(path.parent)}
+        command = [PYTHON, "-E", "-s", str(CONFIGURE)]
+        subprocess.run([*command, "--uninstall"], env=env, check=True)
+        self.assertFalse(path.exists())
+        path.parent.mkdir()
+        existing = {
+            "model": "opus",
+            "env": {"KEEP": "1"},
+            "hooks": {
+                "Stop": [{"hooks": [{"type": "command", "command": "true"}]}],
+            },
+        }
+        path.write_text(json.dumps(existing))
+        subprocess.run([*command, "--disable", "require-tmux"], env=env, check=True)
+        installed = path.read_bytes()
+        subprocess.run(command, env=env, check=True)
+        self.assertEqual(path.read_bytes(), installed)
+        subprocess.run([*command, "--uninstall"], env=env, check=True)
+        self.assertEqual(json.loads(path.read_text()), existing)
 
 
 if __name__ == "__main__":

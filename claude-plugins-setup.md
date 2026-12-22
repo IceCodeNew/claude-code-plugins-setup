@@ -596,7 +596,7 @@ ENTIRE_TELEMETRY_OPTOUT=1 entire enable --agent claude-code --local \
 
 | 脚本 | 职责 | 使用事件 |
 |---|---|---|
-| `block-rm.py` | 各模式拒绝通过 `Bash` 或 `context-mode`（`ctx_execute`/`ctx_batch`）执行 shell `rm`，要求 `trash-put` | 工具执行前 |
+| `block-rm.py` | 各模式拒绝通过 `Bash` 或 `context-mode`（`ctx_execute`/`ctx_batch`）执行 shell `rm`；`PATH` 中有 trash-cli 的 `trash-put` 时提示改用它，否则提示 `trash` | 工具执行前 |
 | `protected-branches.py` | 统一检查 `Bash`、`context-mode` 和 GitHub MCP 的 push、PR 合并及指定 PR 的会话授权 | 工具执行前、用户提交消息 |
 | `require-tmux.py` | 要求通过 `Bash` 或 `context-mode` 启动的 dev server 运行在 tmux 中 | 工具执行前 |
 | `post-edit-check.py` | 编辑后文件级诊断 | 写入或编辑后 |
@@ -636,7 +636,7 @@ printf '%s\n' '{"tool_name":"Bash","tool_input":{"command":"rm -- example"},"per
 /usr/bin/python3.13 -E -s /opt/claude-safety/harness/claude/configure-claude.py --enable post-edit-check
 ```
 
-手动安装使用已安装 `bashlex` 的 Python 解释器，并把脚本路径换成 checkout 中的 `build/harness/claude/configure-claude.py`。可列出多个职责名称：`block-rm`、`protected-branches`、`require-tmux`、`post-edit-check`。选择保存在用户 `settings.json`；初始化不重新启用已关闭项，并保留其他用户 hooks。`/hooks` 可查看独立注册，修改后重启会话。
+手动安装使用已安装 `bashlex` 的 Python 解释器，并把脚本路径换成 checkout 中的 `build/harness/claude/configure-claude.py`。可列出多个职责名称：`block-rm`、`protected-branches`、`require-tmux`、`post-edit-check`。选择保存在用户 `settings.json`；初始化不重新启用已关闭项，并保留其他用户 hooks。`--uninstall` 移除全部注册和启停选择。`/hooks` 可查看独立注册，修改后重启会话。
 
 `configure-claude.py` 只维护 plain `claude` 的 user-scope 注册。`ccr` 的专业配置不读取用户 settings；`ccr refresh` 读取同样的 `CLAUDE_DEV_HOOK_*` 选择，把启用中的 hook 写进每个配置的 `settings.json`。关闭 `post-edit-check` 后重新运行 `ccr refresh` 即可在所有配置生效。
 
@@ -665,6 +665,7 @@ push 需明确指定目标；不接受未知的变量展开、批量或通配 re
 - `block-rm` 覆盖绝对路径、常见包装命令、命令替换和嵌套 shell；普通文本、Docker `--rm` 和 `docker rm` 不误当成 shell `rm`。
 - dev server 使用 tmux，普通构建或帮助命令不受限。
 - 编辑后使用本地 ruff、oxlint、rustfmt、gofmt；缺工具时提示并跳过，不隐式下载包，不构建整个项目。诊断保留状态和完整输出，最长运行 20 秒。
+- `nice`、`time`、`setsid`、`timeout` 和 `busybox`/`toybox sh -c` 后面的命令同样检查。无法解析的 shell 语法会被拒绝并说明原因。
 - hooks 是工具调用保护，不是进程隔离。任意解释器脚本、改名二进制及其他程序内部子进程不在保证范围；用户或宿主可修改、禁用 hooks。
 - CLI/Paseo 等宿主必须如实传递用户输入。hook 无法区分恶意宿主伪造的、与人类输入相同的裸文本。
 

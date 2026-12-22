@@ -11,8 +11,14 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlparse
 
-import bashlex
-from _hook_common import PolicyError, commands, deny, run, shell_texts
+from _hook_common import (
+    PolicyError,
+    commands,
+    deny,
+    parse_shell,
+    run,
+    shell_texts,
+)
 
 
 def gh_json(args, cwd):
@@ -37,18 +43,23 @@ def repository(cwd):
     return urlparse(data["url"]).hostname, data["nameWithOwner"]
 
 
-def option(words, names, default=None):
+def option_values(words, names):
+    values = []
     for i, word in enumerate(words):
         for name in names:
             if word == name:
                 if i + 1 >= len(words):
                     raise PolicyError(f"Missing {name} value")
-                default = words[i + 1]
+                values.append(words[i + 1])
             elif word.startswith(name + "="):
-                default = word.split("=", 1)[1]
+                values.append(word.split("=", 1)[1])
             elif len(name) == 2 and word.startswith(name) and len(word) > 2:
-                default = word[2:]
-    return default
+                values.append(word[2:])
+    return values
+
+
+def option(words, names, default=None):
+    return (option_values(words, names) or [default])[-1]
 
 
 def merge_target(words, cwd):
@@ -67,6 +78,12 @@ def merge_target(words, cwd):
         raise PolicyError(
             "Put gh options after pr merge and specify the repository explicitly"
         )
+    if args[:1] == ["pr"]:
+        # gh also accepts the repository between pr and its subcommand.
+        index = 1
+        while index < len(args) and args[index].startswith("-"):
+            index += 2 if args[index] in {"-R", "--repo"} else 1
+        args = ["pr", *args[index : index + 1], *args[1:index], *args[index + 1 :]]
     if args[:2] == ["pr", "merge"]:
         if "--disable-auto" in args and "--auto" not in args:
             return None
@@ -156,17 +173,17 @@ def merge_target(words, cwd):
             return None
         match = re.fullmatch(r"/?repos/([^/]+/[^/]+)/pulls/(\d+)/merge", endpoint)
         if match:
-            method = option(
-                args,
-                {"-X", "--method"},
+            methods = option_values(args, {"-X", "--method"}) or [
                 "POST"
                 if any(
                     v.startswith(("-f", "-F", "--field", "--raw-field")) for v in args
                 )
                 or opaque
-                else "GET",
-            )
-            if method.upper() in {"GET", "HEAD"}:
+                else "GET"
+            ]
+            if len({method.upper() for method in methods}) > 1:
+                raise PolicyError("Conflicting gh api methods; specify one method")
+            if methods[0].upper() in {"GET", "HEAD"}:
                 return None
             return (
                 option(args, {"--hostname"}, os.environ.get("GH_HOST", "github.com")),
@@ -324,14 +341,23 @@ def protected_branch(host, repo, branch, default, cwd):
     return any(item["name"] == branch for page in pages for item in page)
 
 
-def check_push(words, cwd, text):
+def is_push(words):
     if Path(words[0]).name != "git" or "push" not in words[1:]:
-        return
+        return False
+    # A later push may just be an argument to stash, log or commit.
+    index = 1
+    while words[index].startswith("-C"):
+        index += 2 if words[index] == "-C" else 1
+        if index >= len(words) or "push" not in words[index:]:
+            return True
+    return words[index] in {"push", "subtree"} or words[index].startswith("-")
+
+
+def check_push(words, cwd, text):
     index = 1
     if words[index] != "push":
-        # commands() unwraps shell wrappers and discards assignments. Only extend
-        # support to a direct literal command whose cwd is still the payload cwd.
-        nodes = bashlex.parse(text)
+        # A wrapper or assignment can change which repository Git will use.
+        nodes = parse_shell(text)[1]
         if (
             len(nodes) != 1
             or nodes[0].kind != "command"
@@ -434,22 +460,25 @@ def check_push(words, cwd, text):
             )
 
 
-def check(payload):
-    if payload.get("hook_event_name") == "UserPromptSubmit":
-        return record(payload)
+def check_pushes(payload):
     parsed = [(text, commands(text)) for text in shell_texts(payload)]
     for text, entries in parsed:
-        if any(
-            Path(words[0]).name == "git" and "push" in words[1:] for words in entries
-        ) and any(
+        pushes = [words for words in entries if is_push(words)]
+        if pushes and any(
             Path(words[0]).name in {"cd", "pushd", "export"} for words in entries
         ):
             raise PolicyError(
                 "Run push as a separate command from its target repository"
             )
-        for words in entries:
+        for words in pushes:
             check_push(words, payload["cwd"], text)
-    return check_merge(payload, parsed)
+    return parsed
+
+
+def check(payload):
+    if payload.get("hook_event_name") == "UserPromptSubmit":
+        return record(payload)
+    return check_merge(payload, check_pushes(payload))
 
 
 if __name__ == "__main__":
