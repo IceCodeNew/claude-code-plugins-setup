@@ -44,7 +44,7 @@ ccr summary         # 汇总子会话进度
 | 全局指令与子代理 | Claude Code、`ccr` 与 Codex 共享 [system-prompt.md](https://github.com/IceCodeNew/skills/blob/master/system-prompt.md)；只读子代理 `code-architect`、`code-explorer`、`code-reviewer` 由 `feature-dev` 在 `dev`/`oracle`/`review` 提供；[安装与更新](claude-plugins-setup.md#全局指令) |
 | 写作与文档技能 | `writing-tech`、`writing-en`、`writing-zh`、`ux-writing`、`better-readme` 及 `document-skills`/`kami`/`slidev`/`playground` 按角色启用；[组合](claude-plugins-setup.md#32-写作技能组合) |
 | 工具链 | `mise` 管理 CLI，`uv` 管理共享 Python 环境；前端新项目默认 `oxlint`/`oxfmt`，已有项目沿用仓库配置 |
-| 代码搜索与 MCP | 全部 9 个角色启用 `ripwire*` 技能做代码导航与调用图分析，未索引文件由内置 `Glob`/`Grep` 兜底；`cloudflare-docs` 在 `dev`/`frontend`/`librarian` 加载；`context-mode` 在 `router` 及除 `quick` 外的专业角色加载；[配置细节](claude-plugins-setup.md#42-ripwire-技能官方-skillsinstallsh) |
+| 代码搜索与 MCP | 全部 9 个角色启用 [ripwire](claude-plugins-setup.md#42-ripwire-技能官方-skillsinstallsh) 做代码导航与调用图分析，未索引文件由内置 `Glob`/`Grep` 兜底；`cloudflare-docs` 在 `dev`/`frontend`/`librarian` 加载，`context-mode` 在 `router` 及除 `quick` 外的专业角色加载；[MCP 配置](claude-plugins-setup.md#44-独立-mcp-配置) |
 | Entire | 预装 CLI 与官方插件，不自动启用会话记录；[启用与范围](claude-plugins-setup.md#45-entire-cli-与官方技能) |
 | 安全 hooks 与回收 | 拦截 shell `rm`（交互式 `rm` 提示 `trash-put` 并返回失败）、阻止直接推送受保护分支、要求 dev server 运行在 tmux、编辑后运行本地 linter；[规则与启停](claude-plugins-setup.md#46-安全-hooks) |
 

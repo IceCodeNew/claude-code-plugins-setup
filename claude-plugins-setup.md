@@ -9,7 +9,9 @@
 | Claude 插件 | user scope 安装一次，由 `ccr` 按角色启用；归属见 [claude-plugins.tsv](claude-plugins.tsv) |
 | 独立技能 | 安装至 `~/.claude/skills`，镜像软链接到 Codex 的 `~/.agents/skills` |
 
-按第 1 至第 6 节顺序执行；已有配置合并而非覆盖；运行仓库脚本前进入 checkout 根目录。
+按顺序执行以下 6 节；已有配置合并而非覆盖；运行仓库脚本前进入 checkout 根目录：
+
+[1. 系统包与 mise](#1-系统包和-mise) · [2. mise 与 venv](#2-mise-配置) · [3. 插件](#3-添加-marketplace-并安装插件) · [4. 技能 / MCP / Entire / hooks / ccr](#4-第三方技能) · [5. 认证](#5-登录与认证) · [6. 验证](#6-验证)
 
 ## 1. 系统包和 mise
 
@@ -199,6 +201,7 @@ done
 | `ux-writing`、`better-readme` | scarletkc/agents、tommy0103/better-readme-skill | dev/review/librarian（`ux-writing` 含 frontend） |
 | `keel` | lencx/skills/skills/keel | dev/oracle |
 | `website-login` | Lakr233/Cookey/skills/website-login | librarian |
+| `ripwire*` | `github:redhat-et/ripwire`（4.2 节） | 全部 9 个角色 |
 
 ### 4.2 ripwire 技能（官方 skills/install.sh）
 
@@ -314,7 +317,7 @@ uv pip install --python "$HOME/.local/share/claude-hooks-venv/bin/python" 'bashl
 "$HOME/.local/share/claude-hooks-venv/bin/python" -E -s build/harness/claude/configure-claude.py
 ```
 
-选择性启停（可列多个角色名，或 `--uninstall` 移除全部注册；修改后运行 `ccr refresh` 同步到所有角色并重启会话）：
+选择性启停（可列多个角色名，或 `--uninstall` 移除全部注册；本机安装时把路径换成 checkout 内的 `build/harness/claude/configure-claude.py`；修改后运行 `ccr refresh` 同步到所有角色并重启会话）：
 
 ```bash
 /usr/bin/python3.13 -E -s /opt/claude-safety/harness/claude/configure-claude.py --disable post-edit-check
