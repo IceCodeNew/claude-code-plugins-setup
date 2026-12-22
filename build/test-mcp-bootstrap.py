@@ -21,19 +21,19 @@ def executable(name):
 
 # Resolve the real executable before temporary HOME hides mise's configuration.
 CLAUDE = subprocess.check_output(["mise", "which", "claude"], text=True).strip()
-FFF = executable("fff-mcp")
+TRUE_BIN = executable("true")
 
 
 class UserRegistration(unittest.TestCase):
     def setUp(self):
-        self.directory = tempfile.TemporaryDirectory(prefix="ensure-fff-")
+        self.directory = tempfile.TemporaryDirectory(prefix="ensure-mcp-")
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
         self.home = self.root / "home"
         self.home.mkdir()
-        binary = self.home / ".local/bin/fff-mcp"
+        binary = self.home / ".local/bin/sample-mcp"
         binary.parent.mkdir(parents=True)
-        binary.symlink_to(FFF)
+        binary.symlink_to(TRUE_BIN)
         self.config_dir = self.root / "config"
         self.config_dir.mkdir()
         self.config = self.config_dir / ".claude.json"
@@ -42,7 +42,7 @@ class UserRegistration(unittest.TestCase):
             json.dumps(
                 {
                     "mcpServers": {
-                        "fff": {
+                        "sample": {
                             "type": "stdio",
                             "command": str(binary),
                         },
@@ -69,28 +69,28 @@ class UserRegistration(unittest.TestCase):
         )
 
     def test_user_gets_registration_in_an_existing_home(self):
-        """Given mounted home / When bootstrap runs / Then fff is user-scoped."""
+        """Given mounted home / When bootstrap runs / Then default servers are user-scoped."""
         original = {
             "hasCompletedOnboarding": True,
             "mcpServers": {"other": {"type": "stdio", "command": "/bin/true"}},
-            "projects": {"/project": {"disabledMcpServers": ["fff"]}},
+            "projects": {"/project": {"disabledMcpServers": ["sample"]}},
         }
         self.config.write_text(json.dumps(original))
         self.config.chmod(0o600)
         result = self.run_helper()
         self.assertEqual(result.returncode, 0, result.stderr)
         actual = json.loads(self.config.read_text())
-        server = actual["mcpServers"].pop("fff")
+        server = actual["mcpServers"].pop("sample")
         self.assertEqual(actual["mcpServers"].pop("second")["command"], "/bin/true")
         for key, value in original.items():
             self.assertEqual(actual[key], value)
-        self.assertEqual(server["command"], str(self.home / ".local/bin/fff-mcp"))
+        self.assertEqual(server["command"], str(self.home / ".local/bin/sample-mcp"))
         self.assertEqual(server.get("args", []), [])
         self.assertEqual(self.config.stat().st_mode & 0o777, 0o600)
 
     def test_user_custom_registration_is_not_replaced(self):
-        """Given custom fff / When bootstrap repeats / Then bytes remain unchanged."""
-        content = '{"mcpServers":{"fff":{"command":"/custom/fff","args":["--custom"]},"second":{"command":"/bin/true"}}}\n'
+        """Given custom MCP entry / When bootstrap repeats / Then bytes remain unchanged."""
+        content = '{"mcpServers":{"sample":{"command":"/custom/sample","args":["--custom"]},"second":{"command":"/bin/true"}}}\n'
         self.config.write_text(content)
         result = self.run_helper()
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -117,7 +117,7 @@ class UserRegistration(unittest.TestCase):
 
     def test_user_can_disable_automatic_registration(self):
         """Given an explicit opt-out / When bootstrap runs / Then no config is created."""
-        self.env["CLAUDE_DEV_SKIP_MCP"] = "fff second"
+        self.env["CLAUDE_DEV_SKIP_MCP"] = "sample second"
         result = self.run_helper()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(self.config.exists())
@@ -154,7 +154,7 @@ class UserRegistration(unittest.TestCase):
         config = json.loads(self.config.read_text())
         self.assertEqual(
             set(config["mcpServers"]),
-            {"fff", "second", "other-0", "other-1", "other-2"},
+            {"sample", "second", "other-0", "other-1", "other-2"},
         )
         self.assertTrue(config["hasCompletedOnboarding"])
 

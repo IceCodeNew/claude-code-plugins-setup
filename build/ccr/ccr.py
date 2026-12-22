@@ -8,7 +8,7 @@ child sessions with `claude --bg`, one profile at a time, using:
   --settings <profile>.json       enable only this profile's plugins/skills/hooks
   --agents <json>                 define the router agent as a fallback
   --append-system-prompt-file     append the profile's system prompt
-  --mcp-config <file>             add this profile's standalone MCP (fff)
+  --mcp-config <file>             add this profile's standalone MCP (e.g. cloudflare-docs)
                                   (plugin MCPs still load)
   --model <tier model>            router, easy, medium, or hard model
 
@@ -2270,16 +2270,6 @@ def cmd_doctor(args) -> int:
             "user settings enable plugins that ccr ignores: "
             + ", ".join(enabled_user[:8])
             + ("..." if len(enabled_user) > 8 else "")
-        )
-    mcp = run(
-        [claude_bin(), "mcp", "get", "fff"],
-        env=merged_environment(config),
-        timeout=30,
-    )
-    if mcp.returncode == 0:
-        warnings.append(
-            "user-scope fff MCP is registered; ccr ignores it, plain claude does not. "
-            "Remove it with: claude mcp remove --scope user fff"
         )
 
     for tier in ("router", "hard", "medium", "easy"):

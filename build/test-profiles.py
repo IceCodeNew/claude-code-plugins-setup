@@ -335,12 +335,18 @@ class Profiles(unittest.TestCase):
         )
         self.assertFalse(router["enabledPlugins"].get("fp-check@trailofbits", False))
 
-    def test_fff_is_enabled_for_every_role(self):
+    def test_ripwire_is_enabled_for_every_role_and_fff_is_removed(self):
+        self.assertNotIn("fff", self.manifest.get("mcpServers", {}))
         for name in self.manifest["profiles"]:
             mcp = json.loads((self.state / f"profiles/{name}/mcp.json").read_text())
-            self.assertIn("fff", mcp["mcpServers"], name)
+            self.assertNotIn("fff", mcp["mcpServers"], name)
+            self.assertEqual(
+                self.settings(name)["skillOverrides"].get("ripwire-find-bug"),
+                "on",
+                name,
+            )
         router_mcp = json.loads((self.state / "runtime/router-mcp.json").read_text())
-        self.assertIn("fff", router_mcp["mcpServers"])
+        self.assertNotIn("fff", router_mcp["mcpServers"])
 
     def test_router_has_expected_plugins_and_skills(self):
         router = json.loads(
@@ -361,7 +367,7 @@ class Profiles(unittest.TestCase):
         self.assertEqual(router["agent"], "ccr-router")
         self.assertEqual(set(router["hooks"]), {"UserPromptSubmit", "PreToolUse"})
         router_mcp = json.loads((self.state / "runtime/router-mcp.json").read_text())
-        self.assertIn("fff", router_mcp["mcpServers"])
+        self.assertEqual(set(router_mcp["mcpServers"]), set())
 
     def test_permission_modes_default_to_auto(self):
         router = json.loads(
@@ -784,7 +790,7 @@ class Profiles(unittest.TestCase):
         router_servers = json.loads(
             (self.state / "runtime/router-mcp.json").read_text()
         )["mcpServers"]
-        self.assertEqual(set(router_servers), {"fff"})
+        self.assertEqual(set(router_servers), set())
 
     def test_pure_prompt_plugins_stay_plugins(self):
         dev = self.settings("dev")["enabledPlugins"]
@@ -1469,7 +1475,7 @@ class Routing(unittest.TestCase):
         )
         self.assertEqual(doctor.returncode, 0, doctor.stdout + doctor.stderr)
 
-    def test_router_uses_agent_profile_and_fff_mcp(self):
+    def test_router_uses_agent_profile_and_mcp_config(self):
         result = self.ccr("router", "--resume")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("--disable-slash-commands", result.stdout)
