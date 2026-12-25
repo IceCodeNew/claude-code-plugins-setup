@@ -174,7 +174,7 @@ done
 
 环境共安装 54 个插件（48 启用、6 禁用）：53 个在 [profiles.json](build/profiles/profiles.json) 中按角色分派，`redis-development` 不分派。user scope 保持禁用 6 个：`modern-web-guidance`、`redis-development`、`writing-tech`、`writing-en`、`writing-ja`、`writing-zh`。
 
-`safe-c@safe-c-project`（Safe C / Safe C++ 内存安全移植，含 `safe-c`、`safe-cxx` 技能）默认在 user scope 安装并启用，供直接运行 `claude` 时使用；`ccr` 会话中仅在 `c-cpp` profile 启用。移植需要 Safe C 编译器（`safecc` / `safec++`），镜像未预装，首次使用时按技能提示安装（`brew install safe-c-project/tap/safe-c` 或从 [releases](https://github.com/safe-c-project/safe-c/releases/latest) 获取）。
+`safe-c@safe-c-project`（含 `safe-c`、`safe-cxx` 技能）在 user scope 默认启用、仅 `c-cpp` profile 启用；编译器 `safecc`/`safec++` 未预装，首次使用时按技能提示安装。
 
 运行 `ccr refresh` 后，每个角色只启用自身声明的插件，并把 [build/profiles/commands](build/profiles/commands) 同步到 `~/.claude/commands/`（不覆盖同名用户文件）。核对已装插件：`claude plugin list`。
 

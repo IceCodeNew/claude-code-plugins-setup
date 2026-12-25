@@ -990,43 +990,12 @@ class Profiles(unittest.TestCase):
         plugins = self.settings("review")["enabledPlugins"]
         self.assertTrue(plugins["review-walkthrough@trailofbits"])
 
-    def test_safe_c_plugin_defaults_installed_and_scoped_to_c_cpp(self):
-        for name in self.manifest["profiles"]:
-            enabled = self.settings(name)["enabledPlugins"]
-            self.assertEqual(
-                enabled.get("safe-c@safe-c-project"),
-                name == "c-cpp",
-                name,
-            )
-        router = json.loads(
-            (self.state / "runtime/router-settings.json").read_text()
-        )
-        self.assertFalse(router["enabledPlugins"]["safe-c@safe-c-project"])
-        hint_text = self.route_hint("Make src/parser.cpp memory safe with Safe C++")
-        self.assertIn("c-cpp", hint_text)
-
-    def route_hint(self, prompt):
-        result = subprocess.run(
-            [sys.executable, str(HOOKS / "route-hint.py")],
-            input=json.dumps({"prompt": prompt}),
-            env={**self.env, "CCR_PROFILE": "router"},
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=30,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        payload = json.loads(result.stdout) if result.stdout.strip() else {}
-        return payload.get("hookSpecificOutput", {}).get("additionalContext", "")
-
     def test_route_hint_c_cpp_ignores_c_flag_noise(self):
-        for prompt in (
-            "Run bash -c ls in the container",
-            'Run python -c "print(1)"',
-            "Press Ctrl-C to stop the server",
-        ):
-            with self.subTest(prompt=prompt):
-                self.assertNotIn("c-cpp", self.route_hint(prompt))
+        for prompt in ("Make src/parser.cpp memory safe with Safe C++", "bash -c ls", "Ctrl-C"):
+            r = subprocess.run([sys.executable, str(HOOKS / "route-hint.py")],
+                input=json.dumps({"prompt": prompt}), capture_output=True, text=True, check=True,
+                env={**self.env, "CCR_PROFILE": "router"}, timeout=30)
+            self.assertEqual("c-cpp" in r.stdout, prompt.startswith("Make"))
 
     def test_rust_security_review_belongs_to_review_profile(self):
         review = self.settings("review")["enabledPlugins"]

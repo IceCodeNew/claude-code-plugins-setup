@@ -243,19 +243,12 @@
         "c++",
         "cpp",
         "cmake",
-        "clang",
-        "gcc",
         "safe-c",
         "safecc",
         "safec++",
         "-fsafe-c",
         "-fsafe-cxx",
-        "memory safety",
-        "use after free",
-        "内存安全",
-        "指针",
-        "c source",
-        "c header"
+        "内存安全"
       ]
     },
     "review": {

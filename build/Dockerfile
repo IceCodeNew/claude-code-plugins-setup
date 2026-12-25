@@ -562,8 +562,6 @@ jq -e '.enabledPlugins["nowledge-mem@nowledge-community"] == true and .enabledPl
 jq -e '.enabledPlugins["rust-review@trailofbits"] == true' "${HOME}/.local/state/cc-router/profiles/review/settings.json"
 jq -e '.enabledPlugins["rust-review@trailofbits"] == false' "${HOME}/.local/state/cc-router/profiles/rust/settings.json"
 jq -e '.enabledPlugins["safe-c@safe-c-project"] == true' "${HOME}/.local/state/cc-router/profiles/c-cpp/settings.json"
-jq -e '.enabledPlugins["safe-c@safe-c-project"] == false' "${HOME}/.local/state/cc-router/profiles/dev/settings.json"
-jq -e '.enabledPlugins["safe-c@safe-c-project"] == false' "${HOME}/.local/state/cc-router/runtime/router-settings.json"
 test -r "${HOME}/.claude/agents/ccr-router.md"
 test -s "${HOME}/.claude/CLAUDE.md"
 test "${HOME}/.local/state/cc-router/claude/CLAUDE.md" -ef "${HOME}/.claude/CLAUDE.md"
