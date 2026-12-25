@@ -250,6 +250,7 @@ claude plugin marketplace add mksglu/context-mode
 claude plugin marketplace add tw93/Waza
 claude plugin marketplace add tw93/kami
 claude plugin marketplace add slidevjs/slidev
+claude plugin marketplace add safe-c-project/safe-c-skill
 
 for p in \
     claude-code-setup claude-md-management claude-security cloudflare \
@@ -269,6 +270,7 @@ claude plugin install context-mode@context-mode --scope user
 claude plugin install document-skills@anthropic-agent-skills --scope user
 claude plugin install kami@kami --scope user
 claude plugin install slidev@slidev-plugins --scope user
+claude plugin install safe-c@safe-c-project --scope user
 
 for p in waza-check waza-health waza-hunt waza-learn waza-read waza-think waza-ui waza-write; do
     claude plugin install "$p@waza" --scope user
@@ -505,7 +507,8 @@ for p in \
     kami@kami \
     slidev@slidev-plugins \
     waza-check@waza waza-health@waza waza-hunt@waza waza-learn@waza \
-    waza-read@waza waza-think@waza waza-ui@waza waza-write@waza
+    waza-read@waza waza-think@waza waza-ui@waza waza-write@waza \
+    safe-c@safe-c-project
 do
     jq -e --arg id "$p" \
         'any(.[]; .id == $id and .scope == "user" and .enabled and ((.errors // []) | length == 0))' \
@@ -558,6 +561,9 @@ jq -e '.mcpServers | (has("fff") | not) and has("cloudflare-docs")' "${HOME}/.lo
 jq -e '.enabledPlugins["nowledge-mem@nowledge-community"] == true and .enabledPlugins["cloudflare@claude-plugins-official"] == true and .enabledPlugins["telegram@claude-plugins-official"] == true and .enabledPlugins["context-mode@context-mode"] == true and .enabledPlugins["fp-check@trailofbits"] == false' "${HOME}/.local/state/cc-router/runtime/router-settings.json"
 jq -e '.enabledPlugins["rust-review@trailofbits"] == true' "${HOME}/.local/state/cc-router/profiles/review/settings.json"
 jq -e '.enabledPlugins["rust-review@trailofbits"] == false' "${HOME}/.local/state/cc-router/profiles/rust/settings.json"
+jq -e '.enabledPlugins["safe-c@safe-c-project"] == true' "${HOME}/.local/state/cc-router/profiles/c-cpp/settings.json"
+jq -e '.enabledPlugins["safe-c@safe-c-project"] == false' "${HOME}/.local/state/cc-router/profiles/dev/settings.json"
+jq -e '.enabledPlugins["safe-c@safe-c-project"] == false' "${HOME}/.local/state/cc-router/runtime/router-settings.json"
 test -r "${HOME}/.claude/agents/ccr-router.md"
 test -s "${HOME}/.claude/CLAUDE.md"
 test "${HOME}/.local/state/cc-router/claude/CLAUDE.md" -ef "${HOME}/.claude/CLAUDE.md"

@@ -729,7 +729,7 @@ class Profiles(unittest.TestCase):
             "waza-check@waza": {"review"},
             "waza-health@waza": {"dev"},
             "waza-think@waza": {"dev", "oracle"},
-            "waza-hunt@waza": {"dev", "rust", "go", "python", "frontend", "oracle"},
+            "waza-hunt@waza": {"dev", "rust", "go", "python", "c-cpp", "frontend", "oracle"},
             "waza-learn@waza": {"librarian"},
             "waza-read@waza": {"librarian"},
             "waza-write@waza": {"librarian"},
@@ -770,7 +770,7 @@ class Profiles(unittest.TestCase):
             enabled = self.settings(name)["enabledPlugins"]
             self.assertEqual(
                 bool(enabled.get("gh-cli@trailofbits")),
-                name in {"dev", "rust", "go", "python", "frontend", "review"},
+                name in {"dev", "rust", "go", "python", "c-cpp", "frontend", "review"},
                 name,
             )
 
@@ -952,14 +952,14 @@ class Profiles(unittest.TestCase):
 
     def test_skills_are_enabled_only_for_their_intended_roles(self):
         expected = {
-            "i-see-n": {"dev", "rust", "go", "python", "frontend", "review", "oracle", "librarian"},
+            "i-see-n": {"dev", "rust", "go", "python", "c-cpp", "frontend", "review", "oracle", "librarian"},
             "axiomatic-design-audit": {"dev", "review", "oracle"},
             "code-review-page": {"review"},
             "devflow": {"dev"},
             "doc-coauthoring": {"dev", "librarian"},
             "keel": {"dev", "oracle"},
             "website-login": {"librarian"},
-            "testing-discipline": {"dev", "rust", "go", "python", "frontend", "review"},
+            "testing-discipline": {"dev", "rust", "go", "python", "c-cpp", "frontend", "review"},
         }
         for skill, roles in expected.items():
             with self.subTest(skill=skill):
@@ -970,7 +970,7 @@ class Profiles(unittest.TestCase):
                 self.assertEqual(enabled, roles)
 
     def test_i_see_n_dual_mode_is_encoded_in_prompts(self):
-        for name in ("dev", "rust", "go", "python", "frontend", "oracle", "librarian"):
+        for name in ("dev", "rust", "go", "python", "c-cpp", "frontend", "oracle", "librarian"):
             prompt = " ".join(
                 (self.state / f"profiles/{name}/prompt.md").read_text().split()
             )
@@ -989,6 +989,35 @@ class Profiles(unittest.TestCase):
     def test_review_enables_the_page_renderer(self):
         plugins = self.settings("review")["enabledPlugins"]
         self.assertTrue(plugins["review-walkthrough@trailofbits"])
+
+    def test_safe_c_plugin_defaults_installed_and_scoped_to_c_cpp(self):
+        dockerfile = (SOURCE.parent / "Dockerfile").read_text()
+        self.assertIn(
+            "claude plugin marketplace add safe-c-project/safe-c-skill",
+            dockerfile,
+        )
+        self.assertIn(
+            "claude plugin install safe-c@safe-c-project --scope user",
+            dockerfile,
+        )
+        for name in self.manifest["profiles"]:
+            enabled = self.settings(name)["enabledPlugins"]
+            self.assertEqual(
+                bool(enabled.get("safe-c@safe-c-project")),
+                name == "c-cpp",
+                name,
+            )
+        router = json.loads(
+            (self.state / "runtime/router-settings.json").read_text()
+        )
+        self.assertFalse(
+            router["enabledPlugins"].get("safe-c@safe-c-project", False)
+        )
+        cpp_skills = self.manifest["profiles"]["c-cpp"]["skills"]
+        self.assertIn("i-see-n", cpp_skills)
+        prompt = (self.state / "profiles/c-cpp/prompt.md").read_text()
+        for term in ("safe-c", "safe-cxx", "safecc", "safec++", "__unsafe"):
+            self.assertIn(term, prompt)
 
     def test_rust_security_review_belongs_to_review_profile(self):
         review = self.settings("review")["enabledPlugins"]
