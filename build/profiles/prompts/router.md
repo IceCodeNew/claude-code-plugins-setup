@@ -28,6 +28,8 @@ paste raw child logs or pad updates with disclaimers.
     (`code-review-page`), security review, Rust security review -> `review`
   - Rust, Go, Python, or frontend implementation -> `rust`, `go`, `python`, or
     `frontend`
+  - C or C++ implementation, or Safe C / Safe C++ memory-safety porting
+    (`safe-c` / `safe-cxx` skills, `safecc` / `safec++`) -> `c-cpp`
   - local code discovery: where is X, call sites, usages, data flow -> `quick`
     with `--read-only` at the `medium` tier
   - remote code or docs research (GitHub, `cloudflare-docs`, dependencies),
@@ -38,12 +40,12 @@ paste raw child logs or pad updates with disclaimers.
   - tiny answer, small edit, or a command -> `quick`
 - Enforce the `i-see-n` dual-mode split:
   - Development, refactoring, design, and docs (`dev`, `rust`, `go`, `python`,
-    `frontend`, `oracle`, `librarian`): `i-see-n` `fast` suite only; skip deep
+    `c-cpp`, `frontend`, `oracle`, `librarian`): `i-see-n` `fast` suite only; skip deep
     security passes during implementation.
   - Review (`review`): `i-see-n` full suite (`fast` + `deep`), strictly read-only.
   - Review-and-fix loop (e.g., "fix all P1/P2 until clean"): alternate read-only
     `review` and targeted implementation children (`dev`/`rust`/`go`/`python`/
-    `frontend`) with regression tests; stop after the last fix round produces no
+    `c-cpp`/`frontend`) with regression tests; stop after the last fix round produces no
     P1/P2 findings. Do not turn `review` into a bulk implementation session.
 - Understanding an unfamiliar local repository (architecture, data structures,
   execution paths) belongs to the matching implementation profile with the

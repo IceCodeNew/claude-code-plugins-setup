@@ -123,6 +123,7 @@ claude plugin marketplace add mksglu/context-mode
 claude plugin marketplace add tw93/Waza
 claude plugin marketplace add tw93/kami
 claude plugin marketplace add slidevjs/slidev
+claude plugin marketplace add safe-c-project/safe-c-skill
 claude plugin marketplace update
 
 for p in \
@@ -141,6 +142,7 @@ claude plugin install context-mode@context-mode --scope user
 claude plugin install document-skills@anthropic-agent-skills --scope user
 claude plugin install kami@kami --scope user
 claude plugin install slidev@slidev-plugins --scope user
+claude plugin install safe-c@safe-c-project --scope user
 
 for p in waza-check waza-health waza-hunt waza-learn waza-read waza-think waza-ui waza-write; do
   claude plugin install "$p@waza" --scope user
@@ -170,13 +172,15 @@ done
 
 ### 3.1 插件归属
 
-环境共安装 53 个插件（47 启用、6 禁用）：52 个在 [profiles.json](build/profiles/profiles.json) 中按角色分派，`redis-development` 不分派。user scope 保持禁用 6 个：`modern-web-guidance`、`redis-development`、`writing-tech`、`writing-en`、`writing-ja`、`writing-zh`。
+环境共安装 54 个插件（48 启用、6 禁用）：53 个在 [profiles.json](build/profiles/profiles.json) 中按角色分派，`redis-development` 不分派。user scope 保持禁用 6 个：`modern-web-guidance`、`redis-development`、`writing-tech`、`writing-en`、`writing-ja`、`writing-zh`。
+
+`safe-c@safe-c-project`（含 `safe-c`、`safe-cxx` 技能）在 user scope 默认启用、仅 `c-cpp` profile 启用；编译器 `safecc`/`safec++` 未预装，首次使用时按技能提示安装。
 
 运行 `ccr refresh` 后，每个角色只启用自身声明的插件，并把 [build/profiles/commands](build/profiles/commands) 同步到 `~/.claude/commands/`（不覆盖同名用户文件）。核对已装插件：`claude plugin list`。
 
 ### 3.2 写作技能组合
 
-- `dev`、`rust`、`go`、`python`、`frontend`、`review`、`oracle`、`librarian`：`writing-tech` + `writing-en` + `writing-zh`（`librarian` 额外启用 `writing-ja`）。
+- `dev`、`rust`、`go`、`python`、`c-cpp`、`frontend`、`review`、`oracle`、`librarian`：`writing-tech` + `writing-en` + `writing-zh`（`librarian` 额外启用 `writing-ja`）。
 - `ux-writing` 在 `dev`/`review`/`librarian`/`frontend` 启用，`better-readme` 在 `dev`/`review`/`librarian` 启用。
 - `quick` 与 `router` 不启用写作插件。
 
@@ -188,8 +192,8 @@ done
 
 | 技能 | 上游 | 角色 |
 |---|---|---|
-| `i-see-n` | IceCodeNew/skills/i-see-n | dev/rust/go/python/frontend/oracle/librarian（`fast`）；review（完整） |
-| `testing-discipline` | IceCodeNew/skills/testing-discipline | dev/rust/go/python/frontend/review |
+| `i-see-n` | IceCodeNew/skills/i-see-n | dev/rust/go/python/c-cpp/frontend/oracle/librarian（`fast`）；review（完整） |
+| `testing-discipline` | IceCodeNew/skills/testing-discipline | dev/rust/go/python/c-cpp/frontend/review |
 | `axiomatic-design-audit` | IceCodeNew/skills/axiomatic-design-audit | dev/review/oracle |
 | `code-review-page` | IceCodeNew/skills/code-review-page | review |
 | `devflow` | IceCodeNew/skills/devflow | dev |
@@ -201,7 +205,7 @@ done
 | `ux-writing`、`better-readme` | scarletkc/agents、tommy0103/better-readme-skill | dev/review/librarian（`ux-writing` 含 frontend） |
 | `keel` | lencx/skills/skills/keel | dev/oracle |
 | `website-login` | Lakr233/Cookey/skills/website-login | librarian |
-| `ripwire*` | `github:redhat-et/ripwire`（4.2 节） | 全部 9 个角色 |
+| `ripwire*` | `github:redhat-et/ripwire`（4.2 节） | 全部 10 个角色 |
 
 ### 4.2 ripwire 技能（官方 skills/install.sh）
 
@@ -209,7 +213,7 @@ done
 bash ~/.local/share/mise/installs/github-redhat-et-ripwire/latest/skills/install.sh
 ```
 
-升级 `ripwire` 后重新执行同一命令即可同步新增或移除的技能链接。全部 9 个角色启用 `ripwire*` 技能做代码地图、符号调用链与影响面分析；未被 `ripwire` 索引的文件（如 Dockerfile、Makefile、纯文本）直接使用 Claude Code 内置 `Glob`/`Grep`。
+升级 `ripwire` 后重新执行同一命令即可同步新增或移除的技能链接。全部 10 个角色启用 `ripwire*` 技能做代码地图、符号调用链与影响面分析；未被 `ripwire` 索引的文件（如 Dockerfile、Makefile、纯文本）直接使用 Claude Code 内置 `Glob`/`Grep`。
 
 ### 4.3 其余技能（openskills）
 

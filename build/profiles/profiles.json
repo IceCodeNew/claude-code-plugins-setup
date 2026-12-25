@@ -212,6 +212,45 @@
         "生命周期"
       ]
     },
+    "c-cpp": {
+      "description": "C and C++ implementation and Safe C / Safe C++ porting: clang/gcc, cmake, memory-safety annotations, safecc/safec++ checks, using i-see-n fast suite.",
+      "prompt": "prompts/c-cpp.md",
+      "tier": "hard",
+      "effort": "high",
+      "plugins": [
+        "context-mode@context-mode",
+        "context7@claude-plugins-official",
+        "commit-commands@claude-plugins-official",
+        "gh-cli@trailofbits",
+        "safe-c@safe-c-project",
+        "waza-hunt@waza",
+        "writing-tech@elements-of-style",
+        "writing-en@elements-of-style",
+        "writing-zh@elements-of-style"
+      ],
+      "skills": [
+        "i-see-n",
+        "testing-discipline",
+        "how-to-read-code",
+        "reclaim-code-entropy",
+        "scoped-change",
+        "worktree-pr",
+        "gh-stack",
+        "ripwire*"
+      ],
+      "mcp": [],
+      "keywords": [
+        "c++",
+        "cpp",
+        "cmake",
+        "safe-c",
+        "safecc",
+        "safec++",
+        "-fsafe-c",
+        "-fsafe-cxx",
+        "内存安全"
+      ]
+    },
     "review": {
       "description": "Read-only review, security audit, and verification via i-see-n full suite (fast + deep), HTML review walkthroughs, and false-positive checks.",
       "prompt": "prompts/review.md",
