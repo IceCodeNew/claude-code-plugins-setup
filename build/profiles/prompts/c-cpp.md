@@ -22,9 +22,9 @@ are enabled.
     ask before installing software.
   - Fix the first compiler error with the suggested annotation or checked-subset
     rewrite (`_Owned`, `__counted_by`, `_Nullable`, `std::span`, index access).
-    Never silence diagnostics with `__unsafe` blocks beyond minimal unavoidable
-    boundaries or by weakening compiler flags. Stop and report when no safe
-    rewrite exists.
+    Never silence diagnostics with `__unsafe` or by changing compiler flags.
+    Keep any unavoidable `__unsafe` block small and state why in a comment.
+    Stop and report when no safe rewrite exists.
   - Run project tests after each ported file or module; bounds traps and
     ownership moves are runtime-affecting changes.
 - For ordinary C/C++ work not targeting Safe C, keep standard portability and do

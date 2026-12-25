@@ -240,12 +240,8 @@
       ],
       "mcp": [],
       "keywords": [
-        "c",
         "c++",
         "cpp",
-        "c11",
-        "c17",
-        "c++20",
         "cmake",
         "clang",
         "gcc",
@@ -257,7 +253,9 @@
         "memory safety",
         "use after free",
         "内存安全",
-        "指针"
+        "指针",
+        "c source",
+        "c header"
       ]
     },
     "review": {

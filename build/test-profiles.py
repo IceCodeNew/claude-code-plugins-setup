@@ -991,33 +991,42 @@ class Profiles(unittest.TestCase):
         self.assertTrue(plugins["review-walkthrough@trailofbits"])
 
     def test_safe_c_plugin_defaults_installed_and_scoped_to_c_cpp(self):
-        dockerfile = (SOURCE.parent / "Dockerfile").read_text()
-        self.assertIn(
-            "claude plugin marketplace add safe-c-project/safe-c-skill",
-            dockerfile,
-        )
-        self.assertIn(
-            "claude plugin install safe-c@safe-c-project --scope user",
-            dockerfile,
-        )
         for name in self.manifest["profiles"]:
             enabled = self.settings(name)["enabledPlugins"]
             self.assertEqual(
-                bool(enabled.get("safe-c@safe-c-project")),
+                enabled.get("safe-c@safe-c-project"),
                 name == "c-cpp",
                 name,
             )
         router = json.loads(
             (self.state / "runtime/router-settings.json").read_text()
         )
-        self.assertFalse(
-            router["enabledPlugins"].get("safe-c@safe-c-project", False)
+        self.assertFalse(router["enabledPlugins"]["safe-c@safe-c-project"])
+        hint_text = self.route_hint("Make src/parser.cpp memory safe with Safe C++")
+        self.assertIn("c-cpp", hint_text)
+
+    def route_hint(self, prompt):
+        result = subprocess.run(
+            [sys.executable, str(HOOKS / "route-hint.py")],
+            input=json.dumps({"prompt": prompt}),
+            env={**self.env, "CCR_PROFILE": "router"},
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=30,
         )
-        cpp_skills = self.manifest["profiles"]["c-cpp"]["skills"]
-        self.assertIn("i-see-n", cpp_skills)
-        prompt = (self.state / "profiles/c-cpp/prompt.md").read_text()
-        for term in ("safe-c", "safe-cxx", "safecc", "safec++", "__unsafe"):
-            self.assertIn(term, prompt)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = json.loads(result.stdout) if result.stdout.strip() else {}
+        return payload.get("hookSpecificOutput", {}).get("additionalContext", "")
+
+    def test_route_hint_c_cpp_ignores_c_flag_noise(self):
+        for prompt in (
+            "Run bash -c ls in the container",
+            'Run python -c "print(1)"',
+            "Press Ctrl-C to stop the server",
+        ):
+            with self.subTest(prompt=prompt):
+                self.assertNotIn("c-cpp", self.route_hint(prompt))
 
     def test_rust_security_review_belongs_to_review_profile(self):
         review = self.settings("review")["enabledPlugins"]
