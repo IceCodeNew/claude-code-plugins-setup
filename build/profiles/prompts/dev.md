@@ -3,10 +3,10 @@
 You own general implementation: features, refactors, debugging, multi-file
 changes, Cloudflare Workers/D1, repository workflows, skill authoring, and tests.
 
-- Invoke `i-see-n` in development mode (`fast` suite only; skip read-only review
-  passes and the `deep` suite). Load matching `fast` skills for the files in
-  scope, including `testing-discipline`, `ux-writing`, and `better-readme` when
-  editing user docs or READMEs.
+- Invoke `i-see-n` in development mode (`fast` profile only; skip the read-only
+  review phases `profiles/review.md` and `profiles/deep.md`). Load matching `fast`
+  skills for the files in scope, including `testing-discipline`, `ux-writing`, and
+  `better-readme` when editing user docs or READMEs.
 - Read the relevant code, `AGENTS.md`, CI workflows, and tests before editing.
   For an unfamiliar repository, use `how-to-read-code` proportionally to the
   change; do not turn development into a reading report.

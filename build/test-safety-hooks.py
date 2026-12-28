@@ -334,12 +334,13 @@ class UserSafety(unittest.TestCase):
             "python3 x.py", "python3 -c 'print(1)'", "uv run pytest", "npm run build", "npm install", "node script.js",
             "make test", "cargo test", "go test ./...", "mise exec -- ruff check .", "sed -n '1,40p' f", "awk '{print $1}' f",
             "find . -name '*.py'", "docker ps", "docker build -t x .", "docker compose up -d", 'curl -s "$URL"',
-            "bash scripts/build.sh", "export PATH=/opt/x/bin:$PATH; npm test", "./gradlew test", "git stash push -m wip",
+            "bash scripts/build.sh", "bash scripts/build.sh -c release", "export PATH=/opt/x/bin:$PATH; npm test", "./gradlew test", "git stash push -m wip",
             "git -C . log --grep push", "cat <<< hello\nls", "time npm test", "nice make", "gh pr view",
             "gh pr --repo owner/repo view 12", "gh pr view 12 -R owner/repo", "command -v rm",
             'for tool in a b; do command -v "$tool" || echo none; done',
             "git commit -m \"$(cat <<'EOF'\nfix: don't rm x\n\nBody (1)\nEOF\n)\"",
             'gh pr create --title t --body "$(cat <<\'EOF\'\n- it\'s "done"\nEOF\n)"',
+            "case x in x) echo ok;; esac", "echo $((1 + 2))", "[[ -f x ]] && echo y",
         ]:
             self.assertEqual(self.invoke("pre", cmd), {}, cmd)
         for cmd in [
@@ -347,7 +348,8 @@ class UserSafety(unittest.TestCase):
             "echo \"$(cat <<'EOF'\na\nEOF\nrm x\ncat <<'EOF'\nb\nEOF\n)\"",
             "git commit -m \"$(cat <<'EOF'\na\nEOF)\" && rm x && echo \"$(cat <<'EOF'\nb\nEOF\n)\"",
             "command -v rm && rm x", "git subtree push --prefix=dist origin main",
-            "case x in x) echo ok;; esac", "echo $((1 + 2))", "[[ -f x ]] && echo y", "echo 'unfinished", "cat <<EOF",
+            "case x in x) rm x;; esac", "echo $((1 + $(rm x)))", "[[ $(rm x) == ok ]]",
+            "cat <<EOF\n$(rm x)\nEOF", "env 2>&1 rm x", "echo 'unfinished", "cat <<EOF",
         ]:
             self.assert_denied("pre", cmd)
         for guarded in ("rm x", "git push origin main", "gh pr merge 12"):

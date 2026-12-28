@@ -215,7 +215,8 @@ uv venv --python /usr/bin/python3.13 "${CLAUDE_PLUGINS_VENV}"
 uv pip install --python "${CLAUDE_PLUGINS_VENV}/bin/python" \
     pyyaml pyright readability-lxml html2text
 # Hooks use the image Python outside the persisted home.
-uv pip install --python /usr/bin/python3.13 --target /tmp/runtime-python-deps bashlex==0.18
+uv pip install --python /usr/bin/python3.13 --target /tmp/runtime-python-deps \
+    tree-sitter==0.27.0 tree-sitter-bash==0.25.1
 chmod -R a+rX /tmp/runtime-python-deps
 EOF
 

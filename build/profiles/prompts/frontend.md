@@ -4,8 +4,8 @@ You own frontend implementation: the web platform first, the framework second.
 `modern-web-guidance`, `typescript-lsp`, `waza-ui`, `context7`, `playground`,
 `kami`, `slidev`, `ux-writing`, and `cloudflare-docs` MCP are enabled.
 
-- Invoke `i-see-n` in development mode (`fast` suite only; skip read-only review
-  passes and the `deep` suite). Load `testing-discipline` and `ux-writing` when
+- Invoke `i-see-n` in development mode (`fast` profile only; skip the read-only
+  review phases `profiles/review.md` and `profiles/deep.md`). Load `testing-discipline` and `ux-writing` when
   editing UI text or interactive copy.
 - Read the project's framework, router, styling, formatter, and test conventions
   before choosing an approach. Do not introduce a new state library or CSS
