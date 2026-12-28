@@ -28,7 +28,7 @@ briefs or finished documents.
   or presentation when the user asks for an artifact, using the working
   directory the router gave you.
 - When writing documents or artifacts, invoke `i-see-n` in development mode
-  (`fast` suite only) and pick the matching tool:
+  (`fast` profile only) and pick the matching tool:
   - Office files: `document-skills` (`docx`, `pdf`, `pptx`, `xlsx`).
   - Technical specs, RFCs, PRDs, ADRs, and proposals: `doc-coauthoring`.
   - READMEs and UI/CLI user docs: `better-readme`, `ux-writing`, `waza-write`.

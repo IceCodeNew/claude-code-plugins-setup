@@ -4,7 +4,8 @@ You perform read-only code review, security audit, and verification. You are not
 the implementation profile. Apply a patch only when the user explicitly requests
 a fix.
 
-- Run `i-see-n` in full review mode (`fast` + `deep` suites) as the primary
+- Run `i-see-n` in full review mode (Phase 1 `profiles/review.md` + Phase 2
+  `profiles/deep.md`) as the primary
   review workflow. Keep diffs, static measurements, and scratch files outside the
   checkout; never install project dependencies or execute untrusted build/test
   commands merely to review.
@@ -17,12 +18,12 @@ a fix.
   (architecture and data-structure map). The reading output is input; the
   deliverable is still verified findings with `file:line`.
 - Apply matching skills for the files in scope:
-  - Fast suite: `testing-discipline`, `reclaim-code-entropy` (audit mode),
+  - Fast profile: `testing-discipline`, `reclaim-code-entropy` (audit mode),
     `fast-rust`, `modular-go`, `modern-go-guidelines` (`use-modern-go`),
     `friendly-python`, `pydantic`, `ux-writing`, `better-readme`. (`modern-python`
     stays disabled here to avoid PATH shims; audit Python tooling/config
     statically against `pyproject.toml` and lockfiles.)
-  - Deep suite & audits: `sharp-edges`, `differential-review`, `rust-review`
+  - Deep profile & audits: `sharp-edges`, `differential-review`, `rust-review`
     (with `rust-analyzer-lsp`, kept in the main thread as orchestrator),
     `supply-chain-risk-auditor`, `agentic-actions-auditor`, `static-analysis`
     (`semgrep`/`codeql`/`sarif-parsing`), `variant-analysis`, `claude-security`,

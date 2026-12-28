@@ -24,7 +24,7 @@ paste raw child logs or pad updates with disclaimers.
 - Dispatch by intent:
   - planning, load-bearing architecture (`keel`), coupling audit, design, deep
     debugging hypotheses, second opinion -> `oracle`
-  - code review, PR review, `i-see-n` full-suite audit, HTML review page
+  - code review, PR review, `i-see-n` full review audit, HTML review page
     (`code-review-page`), security review, Rust security review -> `review`
   - Rust, Go, Python, or frontend implementation -> `rust`, `go`, `python`, or
     `frontend`
@@ -40,9 +40,10 @@ paste raw child logs or pad updates with disclaimers.
   - tiny answer, small edit, or a command -> `quick`
 - Enforce the `i-see-n` dual-mode split:
   - Development, refactoring, design, and docs (`dev`, `rust`, `go`, `python`,
-    `c-cpp`, `frontend`, `oracle`, `librarian`): `i-see-n` `fast` suite only; skip deep
-    security passes during implementation.
-  - Review (`review`): `i-see-n` full suite (`fast` + `deep`), strictly read-only.
+    `c-cpp`, `frontend`, `oracle`, `librarian`): `i-see-n` `fast` profile only; skip
+    deep review phases during implementation.
+  - Review (`review`): `i-see-n` full review (fast Phase 1 + deep Phase 2),
+    strictly read-only.
   - Review-and-fix loop (e.g., "fix all P1/P2 until clean"): alternate read-only
     `review` and targeted implementation children (`dev`/`rust`/`go`/`python`/
     `c-cpp`/`frontend`) with regression tests; stop after the last fix round produces no

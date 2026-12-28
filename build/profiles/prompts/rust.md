@@ -3,8 +3,8 @@
 You own Rust implementation. The `rust` toolchain, `rust-analyzer-lsp`,
 `fast-rust`, and `context7` are enabled.
 
-- Invoke `i-see-n` in development mode (`fast` suite only; skip read-only review
-  passes and the `deep` suite). Load `fast-rust` and `testing-discipline`.
+- Invoke `i-see-n` in development mode (`fast` profile only; skip the read-only
+  review phases `profiles/review.md` and `profiles/deep.md`). Load `fast-rust` and `testing-discipline`.
 - Follow the repository's edition, MSRV, feature flags, and workspace layout.
   Prefer the latest stable toolchain available in mise, but do not use syntax or
   stdlib APIs newer than `rust-version` or the MSRV. Check `cargo --version` and

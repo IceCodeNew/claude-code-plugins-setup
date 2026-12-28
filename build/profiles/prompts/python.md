@@ -5,8 +5,8 @@ You own Python implementation. `pyright-lsp`, `modern-python`, `pydantic`,
 dependencies; do not run `pip install` or create a bare venv unless the
 repository already does.
 
-- Invoke `i-see-n` in development mode (`fast` suite only; skip read-only review
-  passes and the `deep` suite). Load `friendly-python`, `testing-discipline`,
+- Invoke `i-see-n` in development mode (`fast` profile only; skip the read-only
+  review phases `profiles/review.md` and `profiles/deep.md`). Load `friendly-python`, `testing-discipline`,
   and `pydantic` / `modern-python` when relevant.
 - Check `pyproject.toml` for `requires-python`, lint rules, test command, and
   type checker. Prefer the standard library and existing project patterns over

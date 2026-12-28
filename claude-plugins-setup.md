@@ -5,7 +5,7 @@
 | 内容 | 管理方式 |
 |---|---|
 | CLI 工具 | `mise`；手动安装跟随最新，镜像固定版本见 [Dockerfile](build/Dockerfile) |
-| Python 环境 | `uv` 共享 venv；安全 hooks 复用系统 Python 3.13 + `bashlex` |
+| Python 环境 | `uv` 共享 venv；安全 hooks 复用系统 Python 3.13 + `tree-sitter-bash` |
 | Claude 插件 | user scope 安装一次，由 `ccr` 按角色启用；归属见 [claude-plugins.tsv](claude-plugins.tsv) |
 | 独立技能 | 安装至 `~/.claude/skills`，镜像软链接到 Codex 的 `~/.agents/skills` |
 
@@ -192,7 +192,7 @@ done
 
 | 技能 | 上游 | 角色 |
 |---|---|---|
-| `i-see-n` | IceCodeNew/skills/i-see-n | dev/rust/go/python/c-cpp/frontend/oracle/librarian（`fast`）；review（完整） |
+| `i-see-n` | IceCodeNew/skills/i-see-n | dev/rust/go/python/c-cpp/frontend/oracle/librarian（`fast` profile）；review（Phase 1 + Phase 2 完整评审） |
 | `testing-discipline` | IceCodeNew/skills/testing-discipline | dev/rust/go/python/c-cpp/frontend/review |
 | `axiomatic-design-audit` | IceCodeNew/skills/axiomatic-design-audit | dev/review/oracle |
 | `code-review-page` | IceCodeNew/skills/code-review-page | review |
@@ -317,7 +317,7 @@ ENTIRE_TELEMETRY_OPTOUT=1 entire enable --agent claude-code --local \
 
 ```bash
 uv venv --python 3.13 "$HOME/.local/share/claude-hooks-venv"
-uv pip install --python "$HOME/.local/share/claude-hooks-venv/bin/python" 'bashlex==0.18'
+uv pip install --python "$HOME/.local/share/claude-hooks-venv/bin/python" 'tree-sitter==0.27.0' 'tree-sitter-bash==0.25.1'
 "$HOME/.local/share/claude-hooks-venv/bin/python" -E -s build/harness/claude/configure-claude.py
 ```
 

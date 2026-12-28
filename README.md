@@ -40,7 +40,7 @@ ccr summary         # 汇总子会话进度
 |---|---|
 | 路由与角色 | `ccr` 分发 `quick`、`dev`、`rust`、`go`、`python`、`c-cpp`、`frontend`、`review`、`librarian`、`oracle`；配置见 [profiles.json](build/profiles/profiles.json) |
 | 角色命令 | `/plan`、`/research`、`/feature`、`/review`、`/security-check`；定义见 [commands](build/profiles/commands) |
-| 开发与审查套件 | 开发与文档角色按 `i-see-n` `fast` 套件执行；`review` 执行完整套件（`fast` + `deep`），按需用 [code-review-page](https://github.com/IceCodeNew/skills/tree/master/code-review-page) 和 [review-walkthrough](https://github.com/trailofbits/skills/tree/main/plugins/review-walkthrough/skills/review-walkthrough) 生成交互式 HTML 评审页 |
+| 开发与审查套件 | 开发与文档角色按 `i-see-n` `fast` profile 执行；`review` 执行完整评审（Phase 1 `review` + Phase 2 `deep`），按需用 [code-review-page](https://github.com/IceCodeNew/skills/tree/master/code-review-page) 和 [review-walkthrough](https://github.com/trailofbits/skills/tree/main/plugins/review-walkthrough/skills/review-walkthrough) 生成交互式 HTML 评审页 |
 | 全局指令与子代理 | Claude Code、`ccr` 与 Codex 共享 [system-prompt.md](https://github.com/IceCodeNew/skills/blob/master/system-prompt.md)；只读子代理 `code-architect`、`code-explorer`、`code-reviewer` 由 `feature-dev` 在 `dev`/`oracle`/`review` 提供；[安装与更新](claude-plugins-setup.md#全局指令) |
 | 写作与文档技能 | `writing-tech`、`writing-en`、`writing-zh`、`ux-writing`、`better-readme` 及 `document-skills`/`kami`/`slidev`/`playground` 按角色启用；[组合](claude-plugins-setup.md#32-写作技能组合) |
 | 工具链 | `mise` 管理 CLI，`uv` 管理共享 Python 环境；前端新项目默认 `oxlint`/`oxfmt`，已有项目沿用仓库配置 |

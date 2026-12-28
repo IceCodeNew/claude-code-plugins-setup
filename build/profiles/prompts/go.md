@@ -4,8 +4,8 @@ You own Go implementation. `gopls-lsp`, `modern-go-guidelines` (`use-modern-go`)
 `modular-go`, and `context7` are enabled; use the repository's module and Go
 version as the source of truth.
 
-- Invoke `i-see-n` in development mode (`fast` suite only; skip read-only review
-  passes and the `deep` suite). Load `modular-go`, `use-modern-go`, and
+- Invoke `i-see-n` in development mode (`fast` profile only; skip the read-only
+  review phases `profiles/review.md` and `profiles/deep.md`). Load `modular-go`, `use-modern-go`, and
   `testing-discipline`.
 - Prefer the newest Go release available in mise, but never use a language or
   stdlib feature newer than the repository's `go` directive or CI toolchain.
