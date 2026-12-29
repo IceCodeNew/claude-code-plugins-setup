@@ -14,6 +14,7 @@ from pathlib import Path
 PYTHON = os.environ.get("CLAUDE_HOOK_PYTHON", sys.executable)
 HOOKS = Path(os.environ.get("CLAUDE_HOOKS_DIR", Path(__file__).with_name("hooks")))
 CONFIGURE = HOOKS.parent / "harness/claude/configure-claude.py"
+PERMISSION_MODES = ("default", "plan", "auto", "acceptEdits", "dontAsk", "bypassPermissions")
 
 GH_FIXTURE = """#!/usr/bin/python3 -I
 import json,sys,os
@@ -108,7 +109,7 @@ class UserSafety(unittest.TestCase):
             'find . -exec sh -c "rm f" \\;', "find . -exec echo {} \\; -exec rm {} +", "true && rm f", "echo $(rm f)", "bash -lc 'rm f'",
             "bash --norc -c 'rm f'", "bash --rcfile /dev/null -c 'rm f'", "find . -exec rm {} +", "printf x | xargs rm", "r\\m f", "'r''m' f",
         ]
-        for mode in ("default", "plan", "auto", "acceptEdits", "dontAsk", "bypassPermissions"):
+        for mode in PERMISSION_MODES:
             for cmd in rm_cmds:
                 with self.subTest(mode=mode, command=cmd):
                     self.assert_denied("pre", cmd, mode)
@@ -207,6 +208,16 @@ class UserSafety(unittest.TestCase):
         for url in ("https://github.com/owner/repo.git", "https://github.com/other/repo.git"):
             self.git("remote", "set-url", "--add", "--push", "origin", url)
         self.assert_denied("pre", "git push origin feature")
+
+    def test_push_grant_and_revocation_in_all_permission_modes(self):
+        cmd = "git push -n -v origin HEAD:refs/heads/release"
+        for mode in PERMISSION_MODES:
+            with self.subTest(mode=mode):
+                self.assert_denied("pre", cmd, mode)
+                self.prompt("允许推送 release 分支", mode=mode)
+                self.assert_allowed("pre", cmd, mode)
+                self.prompt("撤销推送 release 分支", mode=mode)
+                self.assert_denied("pre", cmd, mode)
 
     def test_chinese_push_instructions_grant_only_the_named_branch(self):
         for branch, text in (("master", "允许推送 master 分支"), ("release", "推送 release 分支")):

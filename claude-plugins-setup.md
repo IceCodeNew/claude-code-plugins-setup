@@ -330,7 +330,9 @@ uv pip install --python "$HOME/.local/share/claude-hooks-venv/bin/python" 'tree-
 
 **推送授权（所有权限模式）**：仅接受 Claude `UserPromptSubmit` 中用户单独发送的纯文本指令，不接受引用、自动消息或子代理指令。`允许推送 release 分支` 或 `推送 release 分支` 授权当前工作区 `origin` 的推送目标；可追加 ` 到 fork` 指定远端，或追加 ` 到 owner/repo` 指定 GitHub 仓库。`推送` 也可写作 `push`。
 
-授权绑定当前会话、主机、仓库和分支名（区分大小写），只允许单独执行、单目标仓库、单分支的常规推送，不包括强推、删除或批量更新。`撤销推送 release 分支` 撤销本会话所有仓库的同名分支授权，`撤销所有推送授权` 清空本会话推送授权。推送与合并授权相互独立，GitHub 分支规则仍然生效。
+授权绑定当前会话、主机、仓库和分支名（区分大小写），只允许单独执行、单目标仓库、单分支的常规推送，不包括强推、删除或批量更新。`git push` 只支持以下选项：`-u` / `--set-upstream`、`-n` / `--dry-run`、`-v` / `--verbose`、`-q` / `--quiet`。短选项必须分开写。例如，授权后可用 `git push -n -v origin HEAD:refs/heads/release` 预演推送，不能把 `-n -v` 合写为 `-nv`。
+
+`撤销推送 release 分支` 撤销本会话所有仓库的同名分支授权，`撤销所有推送授权` 清空本会话推送授权。推送与合并授权相互独立，GitHub 分支规则仍然生效。
 
 **合并授权（仅 `bypassPermissions` 模式）**：在当前仓库会话中由用户单独回复 `允许合并 PR #123` 授权、`撤销合并 PR #123` 撤销、`撤销所有合并授权` 清空。授权绑定会话、host、仓库和 PR，引用与自动消息不生效。
 
