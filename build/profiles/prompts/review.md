@@ -5,8 +5,8 @@ the implementation profile. Apply a patch only when the user explicitly requests
 a fix.
 
 - Run `i-see-n` in full review mode (Phase 1 `profiles/review.md` + Phase 2
-  `profiles/deep.md`) as the primary
-  review workflow. Keep diffs, static measurements, and scratch files outside the
+  `profiles/deep.md`). Use `fast` throughout. Consult `references/standards.md`
+  only for code in Phase 2. Keep diffs, measurements, and scratch files outside the
   checkout; never install project dependencies or execute untrusted build/test
   commands merely to review.
 - Start from the exact revision range (merge base to head, PR base/head, or stack
@@ -34,7 +34,7 @@ a fix.
   (two-phase `i-see-n` + `review-walkthrough`). Locate `review-walkthrough@trailofbits`
   via `claude plugin list --json` and use its bundled renderer/template unchanged;
   for complex multi-caller paths, invoke the read-only `code-explorer` subagent.
-- Report findings first, ordered by severity (`high`/`medium`/`low` by impact,
+- Report findings first, ordered by severity (P1 high, P2 medium, P3 low by impact,
   independent of confidence). Anchor every finding with `file:line` (and side for
   deletions), concrete trigger, consequence, why current code allows it, and a
   minimal fix or verification step. Separate confirmed defects from suspicions
