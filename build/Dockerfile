@@ -321,6 +321,7 @@ for s in \
 do
     openskills install "$s" -g -y
 done
+test -s "${HOME}/.claude/skills/i-see-n/references/standards.md"
 gh extension install github/gh-stack
 
 rm -rf "${HOME}/.codex/skills" "${HOME}/.pi" "${HOME}/.hermes" "${HOME}/.cache/gh"
@@ -592,6 +593,7 @@ for skill in keel website-login; do
     test "${HOME}/.agents/skills/$skill" -ef "$dir"
 done
 test -r "${HOME}/.claude/skills/devflow/scripts/devflow.py"
+test -s "${HOME}/.agents/skills/i-see-n/references/standards.md"
 for file in SKILL.md scripts/render_walkthrough.py template.html; do
     test -r "${HOME}/.agents/skills/review-walkthrough/$file"
 done

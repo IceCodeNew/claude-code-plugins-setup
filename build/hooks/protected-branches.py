@@ -142,20 +142,23 @@ def merge_target(words, cwd):
     return None
 
 
-def state(payload, change=None):
+def state(payload, change=None, *, push=False):
     session = payload.get("session_id")
-    if not isinstance(session, str) or not session:
+    if not isinstance(session, str) or not session.strip():
         raise PolicyError("Missing session identity")
+    if push:
+        session = json.dumps(["claude", session])
     state_root = Path(os.environ.get("XDG_STATE_HOME") or (Path.home() / ".local/state"))
     directory = state_root / "claude-safety"
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    path = directory / (hashlib.sha256(session.encode()).hexdigest() + ".json")
+    suffix = ".push.json" if push else ".json"
+    path = directory / (hashlib.sha256(session.encode()).hexdigest() + suffix)
     with path.with_suffix(".lock").open("a") as lock:
         os.chmod(lock.name, 0o600)
         fcntl.flock(lock, fcntl.LOCK_EX)
         data = json.loads(path.read_text()) if path.exists() else []
-        if not isinstance(data, list):
-            raise PolicyError("Invalid merge authorization state")
+        if not isinstance(data, list) or not all(isinstance(key, str) for key in data):
+            raise PolicyError("Invalid authorization state")
         if change is not None:
             change(data)
             with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as temp:
@@ -164,32 +167,71 @@ def state(payload, change=None):
         return data
 
 
+def push_key(host, repo, branch):
+    return f"{host}/{repo}".lower() + ":" + branch
+
+
+def push_repository(payload, branch, remote):
+    if branch.startswith(("-", "refs/")) or branch == "HEAD" or subprocess.run(
+        ["git", "check-ref-format", "refs/heads/" + branch], check=False,
+    ).returncode:
+        raise PolicyError("请指定一个有效的 Git 分支短名。")
+    if "/" in remote:
+        return "github.com", remote
+    targets = push_destinations(remote, payload["cwd"])
+    if len(targets) != 1:
+        raise PolicyError("请指定只有一个推送地址的远端。")
+    return targets[0]
+
+
 def record(payload):
+    source = payload.get("source")
+    if source not in {None, "user", "sdk"}:
+        return {}
     origin_kind = (payload.get("origin") or {}).get("kind")
-    if payload.get("source") not in {None, "user", "sdk"} or payload.get("agent_id") or origin_kind not in {None, "human"}:
+    if payload.get("agent_id") or origin_kind not in {None, "human"}:
         return {}
     prompt = payload.get("prompt", "")
     if re.fullmatch(r"撤销所有合并授权\n?", prompt):
         state(payload, list.clear)
         return {}
     match = re.fullmatch(r"(允许|撤销)合并 PR #([1-9][0-9]*)\n?", prompt)
+    if match or source == "sdk":
+        return update_grant(payload, match, push=False)
+    if re.fullmatch(r"撤销所有推送授权\n?", prompt):
+        state(payload, list.clear, push=True)
+        return {}
+    match = re.fullmatch(
+        r"(?:(允许|撤销) *)?(?:推送|push) +(\S+) +分支"
+        r"(?: +到 +([\w.][\w.-]*(?:/[\w.-]+)?))?\n?", prompt,
+    )
+    return update_grant(payload, match, push=True)
+
+
+def update_grant(payload, match, *, push):
     if match and match[1] == "撤销":
+        if push and match[3]:
+            return {}
         # Revocation must work even when GitHub or repository discovery is unavailable.
-        suffix = f"#{int(match[2])}"
+        suffix = ":" + match[2] if push else f"#{int(match[2])}"
 
         def revoke(data):
             data[:] = [key for key in data if not key.endswith(suffix)]
 
-        state(payload, revoke)
+        state(payload, revoke, push=push)
     elif match:
-        host, repo = repository(payload["cwd"])
-        key = f"{host}/{repo}#{int(match[2])}".lower()
+        if push:
+            host, repo = push_repository(payload, match[2], match[3] or "origin")
+            key = push_key(host, repo, match[2])
+        else:
+            host, repo = repository(payload["cwd"])
+            key = f"{host}/{repo}#{int(match[2])}".lower()
 
         def grant(data):
             if key not in data:
                 data.append(key)
 
-        state(payload, grant)
+        state(payload, grant, push=push)
     return {}
 
 
@@ -275,7 +317,7 @@ def _resolve_push_cwd(words, cwd, text):
     return cwd, i
 
 
-def check_push(words, cwd, text):
+def push_arguments(words, cwd, text):
     cwd, push_index = _resolve_push_cwd(words, cwd, text)
     args = words[push_index + 1 :]
     if any("$" in arg or "`" in arg for arg in args):
@@ -286,6 +328,10 @@ def check_push(words, cwd, text):
         raise PolicyError("Specify the push remote positionally instead of --repo")
     positional = _positionals(args, PUSH_VALUE_OPTS)
     remote = positional[0] if positional else "origin"
+    return cwd, args, remote, positional[1:]
+
+
+def push_destinations(remote, cwd):
     urls = (
         subprocess.check_output(["git", "remote", "get-url", "--push", "--all", remote], cwd=cwd, text=True).splitlines()
         if ":" not in remote and "/" not in remote
@@ -304,9 +350,31 @@ def check_push(words, cwd, text):
         repo = repo.removesuffix(".git")
         if not host or len(repo.split("/")) != 2:
             raise PolicyError("Cannot resolve the push destination repository")
-        default_branch = gh_json(["api", "--hostname", host, f"repos/{repo}"], cwd)["default_branch"]
-        destinations.append((host, repo, default_branch))
-    refs = positional[1:]
+        destinations.append((host, repo))
+    if not destinations:
+        raise PolicyError("Missing push destination")
+    return destinations
+
+
+def _ordinary_push(text, args, ref):
+    # Only opt in to single-branch updates; Git accepts abbreviated and combined option names.
+    allowed = {"-u", "--set-upstream", "--dry-run", "-n", "--verbose", "-v", "--quiet", "-q"}
+    return (
+        is_single_literal_command(text, "git")
+        and not ref.startswith(("+", ":"))
+        and all(arg in allowed for arg in args if arg.startswith("-"))
+        and not any(ch in arg for arg in args for ch in "$`~*?[]{}")
+    )
+
+
+def check_push(words, payload, text):
+    cwd, args, remote, refs = push_arguments(words, payload["cwd"], text)
+    destinations = []
+    for host, repo in push_destinations(remote, cwd):
+        metadata = gh_json(["api", "--hostname", host, f"repos/{repo}"], cwd)
+        if metadata["full_name"].lower() != repo.lower():
+            raise PolicyError("GitHub returned a different push destination")
+        destinations.append((host, repo, metadata["default_branch"]))
     if not refs and "--tags" in args:
         return
     if not refs:
@@ -324,7 +392,15 @@ def check_push(words, cwd, text):
         if not target or any(ch in target for ch in "*?["):
             raise PolicyError("Use an explicit target branch for git push")
         if any(protected_branch(host, repo, target, default, cwd) for host, repo, default in destinations):
-            raise PolicyError(f"禁止直接 push 到受保护分支 {target}；请通过已授权的 PR 合并。")
+            if len(refs) != 1 or len(destinations) != 1 or not _ordinary_push(text, args, ref):
+                raise PolicyError(f"受保护分支 {target} 仅支持单独执行的常规推送，请指定一个仓库和一个目标分支")
+            if not payload.get("session_id"):
+                raise PolicyError(f"缺少会话标识，无法授权向受保护分支 {target} 推送")
+            host, repo, _ = destinations[0]
+            if push_key(host, repo, target) not in state(payload, push=True):
+                destination = repo if host == "github.com" else remote
+                hint = f"允许 push {target} 分支 到 {destination}"
+                raise PolicyError(f"向 {host}/{repo} 的受保护分支 {target} 推送需要用户单独发送「{hint}」")
 
 
 def check_pushes(payload):
@@ -334,7 +410,7 @@ def check_pushes(payload):
         if pushes and any(Path(words[0]).name in {"cd", "pushd", "export"} for words in entries):
             raise PolicyError("Run push as a separate command from its target repository")
         for words in pushes:
-            check_push(words, payload["cwd"], text)
+            check_push(words, payload, text)
     return parsed
 
 

@@ -14,6 +14,7 @@ from pathlib import Path
 PYTHON = os.environ.get("CLAUDE_HOOK_PYTHON", sys.executable)
 HOOKS = Path(os.environ.get("CLAUDE_HOOKS_DIR", Path(__file__).with_name("hooks")))
 CONFIGURE = HOOKS.parent / "harness/claude/configure-claude.py"
+PERMISSION_MODES = ("default", "plan", "auto", "acceptEdits", "dontAsk", "bypassPermissions")
 
 GH_FIXTURE = """#!/usr/bin/python3 -I
 import json,sys,os
@@ -108,7 +109,7 @@ class UserSafety(unittest.TestCase):
             'find . -exec sh -c "rm f" \\;', "find . -exec echo {} \\; -exec rm {} +", "true && rm f", "echo $(rm f)", "bash -lc 'rm f'",
             "bash --norc -c 'rm f'", "bash --rcfile /dev/null -c 'rm f'", "find . -exec rm {} +", "printf x | xargs rm", "r\\m f", "'r''m' f",
         ]
-        for mode in ("default", "plan", "auto", "acceptEdits", "dontAsk", "bypassPermissions"):
+        for mode in PERMISSION_MODES:
             for cmd in rm_cmds:
                 with self.subTest(mode=mode, command=cmd):
                     self.assert_denied("pre", cmd, mode)
@@ -207,6 +208,78 @@ class UserSafety(unittest.TestCase):
         for url in ("https://github.com/owner/repo.git", "https://github.com/other/repo.git"):
             self.git("remote", "set-url", "--add", "--push", "origin", url)
         self.assert_denied("pre", "git push origin feature")
+
+    def test_push_grant_and_revocation_in_all_permission_modes(self):
+        cases = [(mode, "允许推送", "release", "git push -n -v") for mode in PERMISSION_MODES]
+        cases.append(("bypassPermissions", "允许推送", "master", "git -C . push"))
+        cases.append(("bypassPermissions", "推送", "release", "git -C . push"))
+        for mode, action, branch, push in cases:
+            text = f"{action} {branch} 分支"
+            with self.subTest(mode=mode, text=text):
+                event = {"mode": mode, "session_id": f"{mode}-{action}-{branch}"}
+                cmd = f"{push} origin HEAD:refs/heads/{branch}"
+                for other in (f"不要{text}", f"例如：{text}", f"{text}吗？", f"{text}\n还有其他任务", f"`{text}`"):
+                    self.prompt(other, **event)
+                self.assert_denied("pre", cmd, **event)
+                self.prompt(text, **event)
+                self.assert_allowed("pre", cmd, **event)
+                self.assert_denied("pre", "git push origin main", **event)
+                self.prompt(f"撤销推送 {branch} 分支", **event)
+                self.assert_denied("pre", cmd, **event)
+
+    def test_push_grant_follows_the_destination_of_git_C(self):
+        self.git("remote", "add", "fork", "git@github.com:me/repo.git")
+        self.git("init", "-q", "-b", "main", "other checkout")
+        self.git("-C", "other checkout", "remote", "add", "fork", "https://github.com/owner/repo.git")
+        push = "git -C 'other checkout' push fork main:refs/heads/main"
+        self.assert_denied("pre", push)
+        self.prompt("允许 push main 分支 到 fork")
+        self.assert_allowed("pre", "git -C . push fork main:main")
+        self.assert_denied("pre", push)
+        self.assert_denied("pre", "git push origin main")
+        self.git("-C", "other checkout", "remote", "set-url", "--push", "fork", "https://github.com/Me/Repo.git")
+        self.assert_allowed("pre", push)
+        self.assert_denied("pre", push, session_id="other-session")
+        self.assert_denied("pre", push.replace("heads/main", "heads/Main"))
+        self.git("-C", "other checkout", "remote", "set-url", "--add", "--push", "fork", "https://github.com/owner/repo.git")
+        self.assert_denied("pre", push)
+
+    def test_push_and_merge_grants_are_independent(self):
+        push = "git push origin main"
+        merge = "gh pr merge 12 -R owner/repo"
+        self.prompt("允许 push main 分支")
+        self.assert_allowed("pre", push)
+        self.assert_denied("merge", merge)
+        self.prompt("允许合并 PR #12")
+        self.prompt("撤销所有合并授权")
+        self.assert_allowed("pre", push)
+        self.prompt("允许合并 PR #12")
+        self.prompt("允许 push release/Next 分支 到 owner/repo")
+        self.git("remote", "remove", "origin")
+        self.prompt("撤销 push main 分支")
+        self.git("remote", "add", "origin", "https://github.com/owner/repo.git")
+        self.assert_denied("pre", push)
+        self.assert_allowed("pre", "git push origin HEAD:refs/heads/release/Next")
+        self.prompt("撤销所有推送授权")
+        self.assert_denied("pre", "git push origin HEAD:refs/heads/release/Next")
+        self.assert_allowed("merge", merge)
+
+    def test_push_grant_requires_a_standalone_prompt_and_an_ordinary_push(self):
+        prompt = "允许 push main 分支"
+        self.prompt("Example: " + prompt)
+        self.prompt(prompt + "\ncontinued")
+        self.prompt(prompt, agent_id="child")
+        self.prompt(prompt, source="automation")
+        self.prompt(prompt, origin={"kind": "agent"})
+        self.assert_denied("pre", "git push origin main")
+        self.prompt(prompt, source="user")
+        self.assert_allowed("pre", "git push -u origin HEAD:refs/heads/main")
+        for args in (
+            "--force origin main", "-uf origin main", "--force-with-lease origin main", "origin +HEAD:main",
+            "origin :refs/heads/main", "--delete origin main", "origin main master", "--tags origin main",
+            "origin main && git status", "origin HEAD:refs/heads/master",
+        ):
+            self.assert_denied("pre", "git push " + args)
 
     def test_push_directory_options(self):
         checkout = self.root / "worktree with spaces"
