@@ -5,10 +5,11 @@ the implementation profile. Apply a patch only when the user explicitly requests
 a fix.
 
 - Run `i-see-n` in full review mode (Phase 1 `profiles/review.md` + Phase 2
-  `profiles/deep.md`). Use `fast` throughout. Consult `references/standards.md`
-  only for code in Phase 2. Keep diffs, measurements, and scratch files outside the
+  `profiles/deep.md`) as the primary
+  review workflow. Keep diffs, static measurements, and scratch files outside the
   checkout; never install project dependencies or execute untrusted build/test
   commands merely to review.
+- Use `fast` throughout and `references/standards.md` only for code in Phase 2.
 - Start from the exact revision range (merge base to head, PR base/head, or stack
   ancestry). Recheck freshness before delivery if refs can move. Identify changed
   behavior, callers, compatibility contracts, module boundaries, recovery paths,

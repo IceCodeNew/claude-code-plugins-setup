@@ -14,10 +14,15 @@ not start a simplification pass here.
 
 ## Mandatory stages
 
-1. **Phase 1.** Follow `i-see-n` `profiles/review.md` with the matching `fast`
-   checks. Use `ripwire` and `waza-check` where applicable. Explain skips.
-2. **Phase 2.** Follow `profiles/deep.md` and run the matching audits. For code,
-   consult the skill's `references/standards.md` only in this phase. Also run
+1. **Phase 1.** Follow `i-see-n` `profiles/review.md` with matching `fast`
+   skills (`testing-discipline`, `reclaim-code-entropy` audit mode, language and
+   doc skills), scope/contract/boundary/recovery checks, complexity deltas, and
+   `ripwire` / `waza-check` where they apply. State why if a check does not
+   apply.
+2. **Phase 2.** Follow `profiles/deep.md`. Only here, consult
+   `references/standards.md` for code. Run matching deep audits
+   (`sharp-edges`, `differential-review`, `rust-review` for Rust,
+   `supply-chain-risk-auditor`, `agentic-actions-auditor`), plus
    `~/.claude/commands/security-check.md` (read-only). Keep orchestrators like
    `rust-review` in the main thread.
 3. **False-positive verification.** Use `fp-check` on every security finding

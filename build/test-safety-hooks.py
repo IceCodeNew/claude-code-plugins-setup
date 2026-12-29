@@ -210,28 +210,22 @@ class UserSafety(unittest.TestCase):
         self.assert_denied("pre", "git push origin feature")
 
     def test_push_grant_and_revocation_in_all_permission_modes(self):
-        cmd = "git push -n -v origin HEAD:refs/heads/release"
-        for mode in PERMISSION_MODES:
-            with self.subTest(mode=mode):
-                event = {"mode": mode, "session_id": f"session-{mode}"}
-                self.assert_denied("pre", cmd, **event)
-                self.prompt("允许推送 release 分支", **event)
-                self.assert_allowed("pre", cmd, **event)
-                self.prompt("撤销推送 release 分支", **event)
-                self.assert_denied("pre", cmd, **event)
-
-    def test_chinese_push_instructions_grant_only_the_named_branch(self):
-        for branch, text in (("master", "允许推送 master 分支"), ("release", "推送 release 分支")):
-            with self.subTest(text=text):
-                cmd = f"git -C . push origin HEAD:refs/heads/{branch}"
+        cases = [(mode, "允许推送", "release", "git push -n -v") for mode in PERMISSION_MODES]
+        cases.append(("bypassPermissions", "允许推送", "master", "git -C . push"))
+        cases.append(("bypassPermissions", "推送", "release", "git -C . push"))
+        for mode, action, branch, push in cases:
+            text = f"{action} {branch} 分支"
+            with self.subTest(mode=mode, text=text):
+                event = {"mode": mode, "session_id": f"{mode}-{action}-{branch}"}
+                cmd = f"{push} origin HEAD:refs/heads/{branch}"
                 for other in (f"不要{text}", f"例如：{text}", f"{text}吗？", f"{text}\n还有其他任务", f"`{text}`"):
-                    self.prompt(other)
-                self.assert_denied("pre", cmd)
-                self.prompt(text)
-                self.assert_allowed("pre", cmd)
-                self.assert_denied("pre", "git push origin main")
-                self.prompt(f"撤销推送 {branch} 分支")
-                self.assert_denied("pre", cmd)
+                    self.prompt(other, **event)
+                self.assert_denied("pre", cmd, **event)
+                self.prompt(text, **event)
+                self.assert_allowed("pre", cmd, **event)
+                self.assert_denied("pre", "git push origin main", **event)
+                self.prompt(f"撤销推送 {branch} 分支", **event)
+                self.assert_denied("pre", cmd, **event)
 
     def test_push_grant_follows_the_destination_of_git_C(self):
         self.git("remote", "add", "fork", "git@github.com:me/repo.git")
