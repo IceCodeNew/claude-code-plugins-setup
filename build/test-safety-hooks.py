@@ -213,11 +213,12 @@ class UserSafety(unittest.TestCase):
         cmd = "git push -n -v origin HEAD:refs/heads/release"
         for mode in PERMISSION_MODES:
             with self.subTest(mode=mode):
-                self.assert_denied("pre", cmd, mode)
-                self.prompt("允许推送 release 分支", mode=mode)
-                self.assert_allowed("pre", cmd, mode)
-                self.prompt("撤销推送 release 分支", mode=mode)
-                self.assert_denied("pre", cmd, mode)
+                event = {"mode": mode, "session_id": f"session-{mode}"}
+                self.assert_denied("pre", cmd, **event)
+                self.prompt("允许推送 release 分支", **event)
+                self.assert_allowed("pre", cmd, **event)
+                self.prompt("撤销推送 release 分支", **event)
+                self.assert_denied("pre", cmd, **event)
 
     def test_chinese_push_instructions_grant_only_the_named_branch(self):
         for branch, text in (("master", "允许推送 master 分支"), ("release", "推送 release 分支")):
